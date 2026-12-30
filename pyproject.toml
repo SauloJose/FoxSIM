@@ -12,6 +12,8 @@ authors = [{ name = "SauloJose" }]
 keywords = ["robotics", "robot-soccer", "vsss", "simulator", "pygame", "pymunk"]
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
     "Natural Language :: Portuguese (Brazilian)",
     "Topic :: Scientific/Engineering",
     "Topic :: Games/Entertainment :: Simulation",

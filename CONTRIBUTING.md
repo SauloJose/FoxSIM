@@ -23,19 +23,20 @@ Siga o passo a passo em [rules/README.md](src/foxsim/simulator/rules/README.md#c
 
 ## Executando
 
-Instale o projeto em modo editável, para que as suas mudanças valham sem reinstalar: `pip install -e .`. Na raiz do projeto:
+Instale o projeto em modo editável, para que as suas mudanças valham sem reinstalar: `pip install -e .`. Na raiz do projeto, com o ambiente virtual ativo:
 
-```powershell
-.\.venv\Scripts\Activate.ps1
+```bash
 python main.py
 ```
 
 Antes de abrir um pull request, rode os testes:
 
-```powershell
+```bash
 python -m unittest discover -s tests -v
 python -m unittest discover -s intelligence/tests -v
 ```
+
+O FoxSIM precisa funcionar no Windows e no Linux. Monte caminhos com `pathlib`, respeite maiúsculas e minúsculas nos nomes de arquivos e não dependa de uma fonte que só um dos sistemas tem.
 
 Descreva no pull request a regra, estratégia ou componente de interface alterado e informe como o comportamento foi validado.
 
@@ -46,7 +47,7 @@ Para quem mantém o projeto. O pacote `foxsim` é descrito em [pyproject.toml](p
 1. Aumente `VERSION` em `src/foxsim/config.py`. O PyPI não aceita reenviar uma versão já publicada.
 2. Apague a pasta `dist`, se existir, e gere os arquivos:
 
-   ```powershell
+   ```bash
    pip install build twine
    python -m build
    twine check dist/*

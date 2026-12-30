@@ -10,12 +10,14 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 import pygame
 
 from foxsim.simulator.simulation import Simulation
+from foxsim.ui.interface import SHORTCUTS
 from foxsim.config import (
     PHYSICS_DT,
     SIMULATION_SPEED,
     WINDOW_HEIGHT,
     WINDOW_WIDTH,
     screen_to_virtual,
+    ui,
     virtual_to_screen,
 )
 
@@ -86,6 +88,19 @@ class SimulationTests(unittest.TestCase):
                     interface.status_box, interface.robots_box, interface.help_box,
                     interface.fullscreen_button):
             self.assertTrue(window.contains(box))
+
+    def test_panel_text_fits_with_the_fonts_of_this_system(self):
+        interface = self.simulation.interface
+        title, panel = interface.fonts["Title"], interface.fonts["Panel"]
+        column = ui(72) - ui(6)
+        for key, description in SHORTCUTS:
+            self.assertLessEqual(title.size(key)[0], column)
+            self.assertLessEqual(
+                ui(72) + panel.size(description)[0], interface.help_box.width)
+        for button, label in ((interface.start_button, "Iniciar"),
+                              (interface.reset_button, "Resetar"),
+                              (interface.fullscreen_button, "Tela cheia")):
+            self.assertLess(interface.fonts["Buttons"].size(label)[0], button.width)
 
     def press_key(self, key):
         self.simulation._handle_key(

@@ -12,6 +12,11 @@ NO_COLOR = (200, 0, 0)
 BLUE = (0, 0, 255)
 RED = (255, 0, 0)
 
+# Fontes em ordem de preferência: as primeiras vêm com o Windows; as outras são
+# as equivalentes comuns no Linux. Sem nenhuma, o pygame usa a fonte dele.
+TEXT_FONTS = "verdana,dejavusans,notosans,liberationsans,freesans"
+CLOCK_FONTS = "ocraextended,dejavusansmono,notosansmono,liberationmono,freemono"
+
 SHORTCUTS = (
     ("F11 / Esc", "tela cheia / sair"),
     ("P", "pausar / continuar"),
@@ -41,11 +46,11 @@ class Interface:
         self.set_window_identity()
         self.screen = screen
         self.fonts = {
-            "Timer": self._font("OCR A Extended", 36),
-            "Timer_small": self._font("OCR A Extended", 18),
-            "Buttons": self._font("Verdana", 14),
-            "Title": self._font("Verdana", 9, bold=True),
-            "Panel": self._font("Verdana", 8),
+            "Timer": self._font(CLOCK_FONTS, 36),
+            "Timer_small": self._font(CLOCK_FONTS, 18),
+            "Buttons": self._font(TEXT_FONTS, 14),
+            "Title": self._font(TEXT_FONTS, 9, bold=True),
+            "Panel": self._font(TEXT_FONTS, 8),
         }
         self._text_cache = {}
 
@@ -68,8 +73,8 @@ class Interface:
         pygame.display.set_icon(pygame.image.load(ASSETS_DIR / "branding" / "logo_minus.png"))
 
     @staticmethod
-    def _font(name, size, bold=False):
-        return pygame.font.SysFont(name, ui(size), bold=bold)
+    def _font(names, size, bold=False):
+        return pygame.font.SysFont(names, ui(size), bold=bold)
 
     def _create_layout(self):
         """Distribui os blocos do painel lateral de cima para baixo."""

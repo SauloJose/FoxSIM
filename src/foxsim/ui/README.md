@@ -28,6 +28,7 @@ O campo vai de x = 10 a 160 cm e de y = 0 a 130 cm, com origem no canto inferior
 
 - O que não muda (campo, molduras, botões, rótulos) é desenhado uma vez em `_render_background()`.
 - Textos passam por `_text()`, que guarda a superfície renderizada. Não crie fontes dentro de `draw()`.
+- As fontes são procuradas na ordem de `TEXT_FONTS` e `CLOCK_FONTS`, que têm opções para Windows e Linux.
 
 ## Adicionando uma linha ao painel
 

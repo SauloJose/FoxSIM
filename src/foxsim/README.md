@@ -4,7 +4,7 @@ Simulador 2D de futebol de robôs, 3 contra 3, inspirado na categoria **IEEE Ver
 
 ## Uso
 
-Requer Python 3.11 ou mais recente. Crie um arquivo `main.py`:
+Funciona no Windows e no Linux, com Python 3.11 ou mais recente. Crie um arquivo `main.py`:
 
 ```python
 from foxsim import Simulation, Strategy

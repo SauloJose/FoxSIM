@@ -15,7 +15,23 @@ O **FoxSIM** é um simulador 2D de futebol de robôs (3 contra 3, inspirado na c
 
 ## Instalação
 
-Requer **Python 3.11+**. Use um ambiente virtual: `python -m venv .venv` e depois `.\.venv\Scripts\Activate.ps1` no Windows ou `source .venv/bin/activate` no Linux/macOS.
+Funciona no **Windows** e no **Linux**, com **Python 3.11+**. Comece criando um ambiente virtual.
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+No Ubuntu e no Debian, se o primeiro comando falhar, execute `sudo apt install python3-venv`. Com o ambiente ativo, os comandos seguintes são iguais nos dois sistemas.
 
 ### Só usar o simulador
 
@@ -182,7 +198,13 @@ Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais 
 O tamanho da janela é escolhido pelo monitor. Para fixá-lo, defina `FOXSIM_UI_SCALE` (de 1.0 a 3.0):
 
 ```powershell
+# Windows (PowerShell)
 $env:FOXSIM_UI_SCALE = "1.3"; python main.py
+```
+
+```bash
+# Linux
+FOXSIM_UI_SCALE=1.3 python main.py
 ```
 
 ## Testes
