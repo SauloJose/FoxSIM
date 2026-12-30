@@ -115,7 +115,7 @@ FoxSIM/
 ├── main.py                    # Ponto de entrada: escolhe a estratégia de cada time
 ├── docs/                      # Documentação oficial (PDF) e imagens
 ├── intelligence/              # Estratégia dos robôs, programada fora do simulador
-├── experiments/               # Estudos avulsos, fora do simulador
+├── experiments/               # Partidas em lote, medições e estudos avulsos
 ├── pyproject.toml             # Descrição do pacote para o pip
 ├── src/foxsim/                # Pacote foxsim: simulador e interface
 │   ├── config.py              # Constantes e parâmetros
@@ -141,6 +141,7 @@ A **[documentação oficial em PDF](docs/FoxSIM-Documentacao.pdf)** explica o pr
 | Conhecer as regras aplicadas | [Árbitro](src/foxsim/simulator/rules/README.md) |
 | Mexer no robô, na bola ou no campo | [Objetos](src/foxsim/simulator/objects/README.md) |
 | Alterar a janela | [Interface](src/foxsim/ui/README.md) |
+| Rodar partidas em lote e medições | [Experimentos](experiments/README.md) |
 | Trocar imagens | [Assets](src/foxsim/assets/README.md) |
 | Contribuir | [CONTRIBUTING](CONTRIBUTING.md) |
 
@@ -284,7 +285,6 @@ Os testes não abrem janela. Os da estratégia que acompanha o projeto rodam à 
 
 ## Próximos passos
 
-- Execução de partidas em lote, sem interface, para comparar estratégias.
 - Envio dos comandos aos robôs por Protobuf, usando a mesma interface `Strategy`.
 - Integração com o VSSS Vision para controle e visão computacional.
 
