@@ -1,4 +1,7 @@
 
+
+> **Módulo legado.** A simulação atual usa o Pymunk; este motor de colisão (SAT) foi mantido como referência de estudo e não é carregado pelo jogo.
+
 # 🛠️ Sistema de Detecção e Resolução de Colisões 2D
 
 Este módulo implementa um sistema robusto de detecção e resposta de colisões entre objetos geométricos em um ambiente 2D. Ele utiliza o algoritmo **Separating Axis Theorem (SAT)** para detectar colisões entre formas convexas, além de lógica de resposta física com impulso, torque e atrito. O sistema conta com separação espacial com grades para otimizar a resolução das colisões.

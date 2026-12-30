@@ -1,5 +1,7 @@
 #  Sistema de Tomada de Decisão Baseado em Árvore de Comportamento (Behavior Tree) para Futebol de Robôs (VSSS)
 
+> **Referência teórica.** Este texto descreve a versão anterior da estratégia e a matemática de nós que continuam em `bt_actions.py`. Para a estrutura atual das árvores, veja o [README](README.md).
+
 Este repositório contém a implementação completa e profissional da arquitetura de inteligência artificial e tomada de decisão para equipes de robôs da categoria **Very Small Size Soccer (VSSS)**. O sistema é estruturado em **Árvores de Comportamento (*Behavior Trees - BT*)**, integrando Campos Potenciais Artificiais (APF - *Artificial Potential Fields*), navegação reativa, planejamento de trajetória em tempo real (**ERRT** - *Execution Extended Random Tree*), controle proporcional de orientação e histerese temporal para atribuição de papéis.
 
 ---

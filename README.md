@@ -1,238 +1,125 @@
-# ⚽ **FoxSIM - Simulador de Futebol de Robôs**
+# ⚽ FoxSIM – Simulador de Futebol de Robôs
 
-Bem-vindo ao **FoxSIM**, um simulador de futebol de robôs 2D projetado para experimentação com física realista, controle autônomo e algoritmos de inteligência artificial. Este projeto é ideal para fins educacionais, pesquisa e desenvolvimento de estratégias para times de robôs em partidas simuladas.
+O **FoxSIM** é um simulador 2D de futebol de robôs (3 contra 3, inspirado na categoria **VSSS**) feito em Python. O foco é estudar **estratégia e coordenação de robôs autônomos**: a física, o árbitro e a interface já estão prontos, e você programa o comportamento do time com **Behavior Trees**.
 
+![Tela principal do FoxSIM](src/assets/CampoEInterface.png)
 
-## 🎯 **Objetivo do Projeto**
+## Funcionalidades
 
-O **FoxSIM** foi criado para:
-- Simular partidas de futebol de robôs com física realista.
-- Permitir o desenvolvimento e teste de estratégias de controle autônomo.
-- Servir como uma ferramenta educacional para aprendizado de física, programação e inteligência artificial.
+- **Física com Pymunk:** robôs diferenciais movidos por força e torque, com colisões entre robôs, bola e paredes.
+- **Estratégia com Behavior Trees:** uma árvore por robô e um quadro tático compartilhado por time.
+- **Árbitro virtual:** gols, tempo, bola presa e invasão de área, com pontos de extensão para novas regras.
+- **Ritmo independente do FPS:** inteligência e física rodam em passos fixos.
+- **Interface adaptável:** a janela se ajusta ao monitor e pode ir para tela cheia.
+- **Debug visual:** alvos, orientação, velocidades e formas de colisão.
 
----
+## Como executar
 
-## 🚀 **Funcionalidades Principais**
+Requer **Python 3.11+**.
 
-- **Física Realista**: Sistema completo de colisões e torque usando vetores e matrizes com `NumPy`.
-- **Robôs Autônomos**: Cada robô pode ser programado com papéis táticos (como atacante, defensor, goleiro).
-- **Interface com `Pygame`**: Permite interações via mouse e teclado, exibição do placar e debug visual.
-- **Configuração Personalizável**: Parâmetros como velocidade dos robôs, dimensões do campo e tempo podem ser modificados.
-- **Debug Visual**: Exibição das direções de velocidade e do target atual de cada robô.
-- **Controle de Partida**: Temporizador, pausa, reinício e controle de estados do jogo.
-- **Interação via Mouse**: Permite selecionar robôs, mover a bola e rotacionar robôs manualmente.
-- **Sistema de Regras**: Um árbitro virtual avalia gols, tempo, faltas e reinícios por meio de decisões extensíveis.
-- **Arquitetura Modular**: A classe `Simulation` concentra o ciclo do jogo, enquanto `main.py` apenas inicia a aplicação.
+```bash
+git clone https://github.com/SauloJose/FoxSIM.git
+cd FoxSIM
+python -m venv .venv
+```
 
----
-## 📸 **Galeria de Imagens**
+Ative o ambiente (`.\.venv\Scripts\Activate.ps1` no Windows, `source .venv/bin/activate` no Linux/macOS), instale as dependências e execute:
 
-Aqui você pode adicionar imagens e prints do simulador para torná-lo mais visual e interativo. 
+```bash
+pip install -r requirements.txt
+python src/main.py
+```
 
-### **Exemplo de Simulação**
-![Exemplo de Simulação](src/assets/CampoEInterface.png)
+> O projeto usa `pygame-ce`. Se o `pygame` original estiver no mesmo ambiente, desinstale os dois e instale só o `pygame-ce`: eles ocupam a mesma pasta e entram em conflito.
 
+## Controles
 
+| Entrada | Ação |
+|---|---|
+| **Iniciar** / **Resetar** | Começa a partida / volta ao estado inicial |
+| **F11** ou botão **Tela cheia** | Alterna a tela cheia (**Esc** também sai) |
+| **P** | Pausa / continua |
+| **D** | Liga o debug da estratégia |
+| **Ctrl+1**, **2**, **3** | Escolhe quem aparece no debug: goleiro, atacante 1, atacante 2 |
+| **Ctrl+4** | Seleciona ou limpa todos no debug |
+| **C** | Mostra os objetos de colisão |
 
-### **Debug de Estratégias**
-O debug de estratégia é acionado pressionando **D**. Ele exibe, para os robôs selecionados, a seta vermelha de orientação, o vetor ciano da velocidade real, a reta laranja da velocidade desejada e o target atual.
+Quando o árbitro para o jogo (estado **PARADO** no painel), pressione **P** duas vezes para retomar. **Iniciar** também recomeça, mas zera o cronômetro.
 
-Os objetos geométricos de colisão são uma opção independente, alternada pela tecla **C**.
+### Com o jogo pausado
 
-Os targets podem ser alternados com **Ctrl+1**, **Ctrl+2** ou **Ctrl+3**. A ordem é `1 = goleiro`, `2 = atacante 1` e `3 = atacante 2`; **Ctrl+4** alterna todos. Cada atalho seleciona o robô correspondente nos dois times. O target e a linha azuis pertencem ao Time A e os vermelhos ao Time B.
+- **Arrastar um robô** com o botão esquerdo: reposiciona.
+- **Botão direito em um robô**: gira 15°.
+- **Clicar no campo**: move a bola para o ponto.
 
-![Debug de targets e velocidades do FoxSIM](src/assets/FoxSIM_Debug_Targets.png)
+![Robô selecionado](src/assets/robotSelecionado.png)
 
-Na captura, o painel confirma quais jogadores estão em debug. A linha azul ou vermelha aponta para o target atual; a reta laranja representa a velocidade desejada do controlador e a seta vermelha representa a orientação do robô.
+## Debug visual
 
-### **Debug de Colisão**
+**Estratégia (D):** linha e alvo azuis para o Time A, vermelhos para o Time B; seta vermelha para a orientação; reta laranja para a velocidade desejada do robô e a velocidade real da bola.
 
-O atalho **C** exibe os limites geométricos usados pelo Pymunk. Ele pode ser ativado independentemente do debug de estratégias, permitindo analisar colisões sem desenhar os targets dos robôs.
+![Debug da estratégia](src/assets/FoxSIM_Debug_Targets.png)
 
-![Debug dos objetos de colisão do FoxSIM](src/assets/FoxSIM_Debug_Collision.png)
+**Colisão (C):** os limites geométricos usados pelo Pymunk.
 
-### **Selecionando robôs com o mouse**
+![Debug de colisão](src/assets/FoxSIM_Debug_Collision.png)
 
+## Estrutura
 
-![Debug Visual](src/assets/robotSelecionado.png)
-
-### 🕹️ **Interações no Modo Pausado**
-
-Quando o jogo está pausado (pressionando a tecla **"P"**), você pode interagir diretamente com os elementos do campo de forma intuitiva e divertida! Confira as funcionalidades disponíveis:
-
-- **Seleção de Robôs**:
-  - Clique em um robô para selecioná-lo. O robô selecionado será destacado com um brilho especial, indicando que está pronto para ser manipulado.
-
-- **Mover Robôs**:
-  - Segure o botão esquerdo do mouse e arraste o robô para reposicioná-lo no campo. Ideal para ajustar estratégias ou corrigir posições.
-
-- **Rotacionar Robôs**:
-  - Clique com o botão direito do mouse em um robô para rotacioná-lo. Isso permite ajustar a direção do robô para jogadas específicas.
-
-- **Reposicionar a Bola**:
-  - Clique em qualquer lugar do campo (fora dos robôs) para reposicionar a bola naquele local. Perfeito para simular cobranças de falta, escanteios ou reinícios de jogo.
-
-> **Dica**: Use essas funcionalidades para criar cenários personalizados, testar estratégias ou simplesmente se divertir ajustando os elementos do simulador!
-
----
-
-Essa descrição pode ser adicionada ao README na seção de funcionalidades ou interações, tornando o projeto mais atrativo e fácil de entender. 🎉
----
-
-
-## 📁 **Estrutura do Projeto**
-
-```plaintext
+```text
 FoxSIM/
-│
 ├── src/
-│   ├── main.py                         # Entrada principal do simulador
-│   ├── test.py                         # Testes gerais
-│   ├── testInterface.py                # Testes com a interface PyQt5
-│   ├── assets/                         # Imagens e sprites do jogo
-│   │   ├── ball.png                    # Imagem da bola
-│   │   ├── robot.png                   # Imagem dos robôs
-│   │   ├── field.png                   # Imagem do campo
-│   │   └── ...                         # Outros ícones e imagens
-│   ├── simulator/                      # Núcleo da simulação
-│   │   ├── objects/                    # Elementos físicos do jogo
-│   │   │   ├── ball.py                 # Classe da bola
-│   │   │   ├── robot.py                # Classe dos robôs
-│   │   │   ├── team.py                 # Classe das equipes
-│   │   │   ├── field.py                # Classe do campo
-│   │   │   ├── timer.py                # Temporizador do jogo
-│   │   │   └── OBJECTS_README.md       # Documentação dos objetos
-│   │   ├── collision/                  # Sistema de colisão
-│   │   │   ├── collision.py            # Colisão via SAT, AABB, etc.
-│   │   │   └── COLISION_README.md      # Documentação do sistema de colisão
-│   │   ├── rules/                      # Regras do jogo
-│   │   │   └── rules.py                # Classe de regras e lógica do árbitro
-│   │   ├── game_logic.py               # Regras e atualização do jogo
-│   │   └── simulator.py                # Classe geral da simulação
-│   ├── ui/                             # Interface gráfica
-│   │   ├── interface.py                # Classe principal da interface
-│   │   ├── interface_config.py         # Configurações da interface
-│   │   ├── scoreboard.py               # Placar visual
-│   │   └── README.md                   # Documentação da interface
-│   ├── utils/                          # Funções auxiliares
-│   │   └── helpers.py                  # Funções utilitárias
-│   └── data/                           # Dados e testes
-│       ├── redes/                      # Dados de redes neurais (em construção)
-│       └── testes/                     # Testes de PID e trajetórias
-├── README.md                           # Documentação principal
-└── requirements.txt                    # Dependências do projeto
+│   ├── main.py                    # Ponto de entrada
+│   ├── assets/                    # Imagens
+│   ├── simulator/
+│   │   ├── simulation.py          # Ciclo do jogo: eventos, passos fixos, render
+│   │   ├── objects/               # Robô, bola, campo, time e cronômetro
+│   │   ├── rules/rules.py         # Árbitro e decisões
+│   │   └── intelligence/BT/       # Estratégia (Behavior Trees)
+│   └── ui/
+│       ├── interface.py           # Desenho da janela
+│       └── interface_config.py    # Constantes e parâmetros
+└── tests/                         # Testes automatizados
 ```
 
----
+Documentação de cada parte:
 
-## 🛠️ **Tecnologias Utilizadas**
+- [Estratégia e Behavior Trees](src/simulator/intelligence/BT/README.md): comece aqui para programar o time
+- [Núcleo da simulação](src/simulator/README.md)
+- [Objetos do jogo](src/simulator/objects/OBJECTS_README.md)
+- [Interface](src/ui/README.md)
+- [Como contribuir](CONTRIBUTE.md)
 
-- **Python 3.8+**
-- **Bibliotecas**:
-  - `pygame`: Para renderização gráfica e controle de eventos.
-  - `pygame_gui`: Para elementos de interface gráfica.
-  - `numpy`: Para cálculos matemáticos e vetoriais.
-  - `shapely`: Para cálculos geométricos e manipulação de polígonos.
-  - `matplotlib`: Para visualização de gráficos (opcional).
-  - `PyQt5`: Para interfaces gráficas avançadas.
-  - `scipy`: Para cálculos científicos e interpolação.
-  - `logging`: Para registro de logs e depuração.
-  - `os` e `sys`: Para manipulação de arquivos e caminhos.
-  - `time`: Para controle de tempo e medições de desempenho.
-  - `random`: Para geração de valores aleatórios.
-  - `json`: Para manipulação de configurações e dados.
-  - `pickle`: Para serialização de objetos.
-- **Arquitetura Modular**:
-  - Sistema de colisão baseado no **Separating Axis Theorem (SAT)**.
-  - Estrutura de objetos para robôs, bola, campo e equipes.
-  - Implementação de códigos para controle PID e inteligência artificial.
+## Configuração
 
-## 🧩 Arquitetura da Simulação
+Os parâmetros ficam em [`src/ui/interface_config.py`](src/ui/interface_config.py). Os mais usados:
 
-`src/main.py` é somente o ponto de entrada:
+| Constante | Significado | Padrão |
+|---|---|---|
+| `TIMER_PARTY` | Duração da partida (s) | 60 |
+| `SIMULATION_SPEED` | Ritmo do jogo (1.0 = tempo real) | 1.67 |
+| `ROBOT_MAX_SPEED` | Velocidade máxima do robô (cm/s) | 35 |
+| `FPS` | Limite de quadros por segundo | 100 |
 
-```python
-from simulator.simulation import Simulation
-
-if __name__ == "__main__":
-    Simulation().run()
-```
-
-A classe `Simulation` oferece os métodos `handle_events()`, `update(dt)`, `render()`, `reset()`, `run()` e `shutdown()`. Para criar uma interface alternativa, herde de `Simulation` e sobrescreva os métodos necessários. Os componentes principais ficam disponíveis como atributos, incluindo `screen`, `space`, `interface`, `ball`, `blue_team`, `red_team`, `arbitrator` e as árvores de comportamento.
-
-As árvores são criadas por `StrategyManager`. O perfil (`aggressive`, `balanced` ou `defensive`) controla a agressividade, e uma `TeamStrategy` pode ser injetada no construtor para configurar os gols e outros parâmetros do time. A árvore do atacante é organizada em recuperação, ataque principal, escape da parede e suporte. A condição de atacante considera somente `ATACKER1` e `ATACKER2`; o goleiro possui uma árvore independente.
-
-Cada robô mantém `target_position`, um único ponto atualizado, além de `target_velocity` e `target_angular_velocity`, que representam o comando desejado. A velocidade real vem de `robot.velocity`. Os nós de estratégia devem usar `robot.go_to_point(...)` para que seu target seja atualizado no debug.
-
-O árbitro está em `src/simulator/rules/rules.py`. `Arbitrator.evaluate()` é chamado a cada atualização e retorna um membro de `Decisions` ou `None`. Ele controla os estados `HALT`, `STOP` e `GAME_ON`, identifica gols e fim de tempo e concentra os pontos de extensão para faltas, pênaltis, laterais, escanteios, bola presa, empurrões e robôs travados. Use `simulation.arbitrator.enabled = False` ou `simulation.set_arbitrator_enabled(False)` para testar situações sem a intervenção das regras. O método `Simulation.handle_arbitrator_decision()` é o ponto de extensão para reagir às decisões sem alterar o loop principal.
-
----
-
-## 🔧 **Configurações e Parâmetros Editáveis**
-
-Os parâmetros do simulador podem ser ajustados no arquivo `interface_config.py`. Alguns exemplos incluem:
-
-- **Dimensões do campo**: `FIELD_WIDTH`, `FIELD_HEIGHT`
-- **Tempo de partida**: `TIMER_PARTY`
-- **Cores dos times**: `TEAM_BLUE_COLOR`, `TEAM_RED_COLOR`
-- **Massa, inércia e coeficientes físicos dos objetos**
-- **Opções de visualização (debug)**
-
----
-
-## 🌟 **Como Executar**
-
-1. Clone o repositório:
-   ```bash
-   git clone https://github.com/seu-usuario/FoxSIM.git
-   ```
-
-2. Navegue até o diretório do projeto:
-   ```bash
-   cd FoxSIM
-   ```
-
-3. Instale as dependências:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Execute o simulador:
-   ```bash
-   python src/main.py
-   ```
-
-## 🧪 Testes Unitários
-
-Os testes ficam na pasta `tests/` e verificam a integridade dos estados do árbitro, dos reinícios, da construção das Behavior Trees, da ordem dos robôs, dos atalhos de debug e da renderização básica.
-
-Para executá-los na raiz do projeto:
+O tamanho da janela é escolhido pelo monitor. Para fixá-lo, defina `FOXSIM_UI_SCALE` (de 1.0 a 3.0):
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+$env:FOXSIM_UI_SCALE = "1.3"; python src/main.py
+```
+
+## Testes
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
----
+Os testes não abrem janela.
 
-## 🏗️ **Futuras Implementações**
+## Próximos passos
 
-- **Integração com IA**:
-  - Implementar algoritmos de tomada de decisão para os robôs.
-- **Renderização com OpenGL**:
-  - Migrar o sistema de renderização para `PyQt5` com suporte a OpenGL.
-- **Controle PID Realista**:
-  - Adicionar controle PID para os robôs simulados.
-- **Simulação em Lote**:
-  - Permitir testes de estratégias com múltiplas partidas simuladas.
-- **Melhoria de Performance**:
-  - Otimizar o sistema com multithreading ou GPU.
-- **Interface Completa em PyQt5**:
-  - Substituir a interface atual por uma interface mais avançada e interativa usando PyQt5.
-- **Integração com o Sistema VSSS Vysion**:
-  - Conectar o simulador ao sistema [VSSS Vysion](https://github.com/vsss/vsss-vysion) para controle e visão computacional.
-
----
+- Cobranças automáticas de falta, pênalti e tiro de meta.
+- Execução de partidas em lote, sem interface, para comparar estratégias.
+- Integração com o VSSS Vision para controle e visão computacional.
 
 ## 🤝 **Contribuindo com o Projeto**
 

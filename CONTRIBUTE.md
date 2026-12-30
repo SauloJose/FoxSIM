@@ -12,7 +12,7 @@ Obrigado por contribuir com o FoxSIM. O simulador é organizado para que a inter
 
 ## Debug de estratégias
 
-Pressione `D` para mostrar a orientação, a velocidade real, a velocidade desejada e o target dos robôs selecionados. A seta vermelha representa a orientação, o vetor ciano a velocidade real e a reta laranja a velocidade desejada. Pressione `C` para mostrar os objetos geométricos de colisão. Os modos são independentes. Pressione `Ctrl+0`, `Ctrl+1` ou `Ctrl+2` para alternar o target do goleiro, atacante 1 ou atacante 2 em cada equipe. O target é azul para o Time A e vermelho para o Time B.
+Pressione `D` para mostrar orientação, velocidade desejada e alvo dos robôs selecionados com `Ctrl+1` (goleiro), `Ctrl+2` (atacante 1), `Ctrl+3` (atacante 2) ou `Ctrl+4` (todos). Pressione `C` para mostrar os objetos de colisão. Os modos são independentes. As cores estão explicadas no [README](README.md#debug-visual).
 
 O robô armazena somente o ponto atual. O valor é substituído quando a estratégia calcula um novo alvo, sem criar histórico ou custo crescente durante a partida.
 
@@ -36,10 +36,10 @@ Na raiz do projeto:
 python src/main.py
 ```
 
-Antes de abrir um pull request, valide a sintaxe:
+Antes de abrir um pull request, rode os testes:
 
 ```powershell
-python -m compileall -q src
+python -m unittest discover -s tests -v
 ```
 
 Descreva no pull request a regra, estratégia ou componente de interface alterado e informe como o comportamento foi validado.
