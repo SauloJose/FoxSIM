@@ -25,25 +25,23 @@ class LyapunovController:
         self.max_linear = max_linear
         self.max_angular = max_angular
 
-    def compute(self, target_pos, current_pos, current_angle):
+    def compute(self, target_pos, current_pos, current_angle, reverse=False):
         """
         Retorna (v, w) – velocidades linear e angular.
+        reverse: alinha a traseira (e não a frente) do robô ao alvo.
         """
-        e = target_pos - current_pos
-        dist = np.linalg.norm(e)
-        if dist < 1e-4:
+        ex = float(target_pos[0]) - float(current_pos[0])
+        ey = float(target_pos[1]) - float(current_pos[1])
+        if math.hypot(ex, ey) < 1e-4:
             return 0.0, 0.0
 
-        # Vetor direção do robô
-        u = np.array([np.cos(current_angle), np.sin(current_angle)])
-
-        # Projeção do erro no eixo longitudinal do robô
-        e_proj = np.dot(e, u)
-
-        # Erro angular entre o vetor erro e a direção do robô
-        cross = np.cross(u, e)       # u.x * e.y - u.y * e.x
-        dot = np.dot(u, e)
-        angle_error = np.arctan2(cross, dot)   # positivo se alvo está à esquerda
+        # Erro decomposto nos eixos longitudinal e transversal do robô
+        ux, uy = math.cos(current_angle), math.sin(current_angle)
+        e_proj = ex * ux + ey * uy
+        cross = ux * ey - uy * ex
+        # Positivo se o alvo está à esquerda
+        angle_error = (math.atan2(-cross, -e_proj) if reverse
+                       else math.atan2(cross, e_proj))
 
         # Lei de Lyapunov
         v = self.kv * e_proj
@@ -51,9 +49,9 @@ class LyapunovController:
 
         # Saturação
         if self.max_linear is not None:
-            v = np.clip(v, -self.max_linear, self.max_linear)
+            v = max(-self.max_linear, min(self.max_linear, v))
         if self.max_angular is not None:
-            w = np.clip(w, -self.max_angular, self.max_angular)
+            w = max(-self.max_angular, min(self.max_angular, w))
 
         return v, w
 
@@ -61,17 +59,6 @@ class LyapunovController:
 # Classe Robot
 # =============================================================================
 
-# Limites de aceleração do controle "servo" por força (ver apply_motor_forces).
-# Podem ser sobrescritos definindo ROBOT_MAX_LINEAR_ACCEL / ROBOT_MAX_ANGULAR_ACCEL
-# em ui/interface_config.py; caso contrário usam estes valores padrão.
-try:
-    _ROBOT_MAX_LINEAR_ACCEL = ROBOT_MAX_LINEAR_ACCEL
-except NameError:
-    _ROBOT_MAX_LINEAR_ACCEL = 600.0  # cm/s^2
-try:
-    _ROBOT_MAX_ANGULAR_ACCEL = ROBOT_MAX_ANGULAR_ACCEL
-except NameError:
-    _ROBOT_MAX_ANGULAR_ACCEL = 120.0  # rad/s^2
 
 class Robot:
     """
@@ -157,11 +144,13 @@ class Robot:
         self._priority_active = False
         self.priority_accel_multiplier = 6.0
 
+        self._reversing = False
+
         # Limites de aceleração do "motor" (cm/s² e rad/s²). Também evitam
         # que o corpo ganhe velocidade alta demais entre dois frames, o que
         # poderia causar "tunelamento" através de outro robô.
-        self.max_linear_accel = _ROBOT_MAX_LINEAR_ACCEL
-        self.max_angular_accel = _ROBOT_MAX_ANGULAR_ACCEL
+        self.max_linear_accel = ROBOT_MAX_LINEAR_ACCEL
+        self.max_angular_accel = ROBOT_MAX_ANGULAR_ACCEL
 
         # Salva valores iniciais para reset
         self.initial_x = x
@@ -295,14 +284,16 @@ class Robot:
         accel_mult = self.priority_accel_multiplier if self._priority_active else 1.0
 
         # --- Força linear ---
-        current_v = np.array(self.body.velocity, dtype=float)
-        desired_accel = (self.target_velocity - current_v) / dt
-        accel_norm = np.linalg.norm(desired_accel)
+        velocity = self.body.velocity
+        ax = (float(self.target_velocity[0]) - velocity.x) / dt
+        ay = (float(self.target_velocity[1]) - velocity.y) / dt
+        accel_norm = math.hypot(ax, ay)
         max_linear = self.max_linear_accel * accel_mult
         if accel_norm > max_linear:
-            desired_accel = desired_accel * (max_linear / accel_norm)
-        force = self.mass * desired_accel
-        self.body.apply_force_at_world_point(tuple(force), tuple(self.body.position))
+            ax *= max_linear / accel_norm
+            ay *= max_linear / accel_norm
+        self.body.apply_force_at_world_point(
+            (self.mass * ax, self.mass * ay), self.body.position)
 
         # --- Torque angular ---
         current_w = self.body.angular_velocity
@@ -359,26 +350,32 @@ class Robot:
 
         target_angle: ângulo desejado ao chegar (não implementado nesta versão,
                       mas pode ser incorporado futuramente).
-        allow_reverse: se True, permite marcha à ré (caso o alvo esteja atrás).
+        allow_reverse: se True, o robô vai de ré quando o alvo está atrás, em vez
+                       de girar 180° (o robô diferencial é simétrico).
         """
         target_pos = np.asarray(target_pos, dtype=float)
         self.target_position = target_pos.copy()
 
         # Se a distância for muito pequena, para o robô
         pos_error = target_pos - self.position
-        distance = np.linalg.norm(pos_error)
+        distance = math.hypot(pos_error[0], pos_error[1])
         if distance < 0.4:
             self.desired_velocity = np.array([0.0, 0.0], dtype=float)
             return 0.0, 0.0
 
         # Obter velocidades linear e angular do controlador Lyapunov
-        v, w = self.lyapunov.compute(target_pos, self.position, self.angle)
+        if allow_reverse:
+            along = (pos_error[0] * math.cos(self.angle)
+                     + pos_error[1] * math.sin(self.angle)) / distance
+            # Zona morta em torno de 90° evita alternar o sentido a cada tick
+            if abs(along) > 0.2:
+                self._reversing = along < 0.0
+        else:
+            self._reversing = False
+        v, w = self.lyapunov.compute(
+            target_pos, self.position, self.angle, reverse=self._reversing)
         target_direction = pos_error / distance
         self.desired_velocity = target_direction * abs(v)
-
-        # Se allow_reverse for True e o alvo estiver atrás, podemos inverter
-        # a velocidade e ajustar o sinal do w (não implementado para simplicidade)
-        # Caso queira, pode ser adicionado aqui.
 
         # Converter v, w para velocidades das rodas (cinemática diferencial)
         v_l = v - (w * self.distance_wheels / 2.0)
@@ -387,8 +384,8 @@ class Robot:
         # Limitar velocidades ao máximo permitido (já feito no controlador,
         # mas garantimos aqui também)
         max_speed = ROBOT_MAX_SPEED
-        v_l = np.clip(v_l, -max_speed, max_speed)
-        v_r = np.clip(v_r, -max_speed, max_speed)
+        v_l = max(-max_speed, min(max_speed, v_l))
+        v_r = max(-max_speed, min(max_speed, v_r))
 
         return v_l, v_r
 
@@ -449,7 +446,8 @@ class Robot:
         pass
 
     def distance_to(self, x, y):
-        return np.linalg.norm(self.position - np.array([x, y], dtype=float))
+        position = self.body.position
+        return math.hypot(position.x - x, position.y - y)
 
     def draw(self, screen):
         """Desenha o robô na tela com rotação."""
@@ -457,20 +455,8 @@ class Robot:
         rotated_image = pygame.transform.rotate(self.initial_image, angle_deg)
 
         if self._is_selected:
-            selected_image = rotated_image.copy()
-            width, height = selected_image.get_size()
-            selected_image.lock()
-            for x in range(width):
-                for y in range(height):
-                    r, g, b, a = selected_image.get_at((x, y))
-                    if a > 0:
-                        r = min(r + 100, 255)
-                        g = min(g + 100, 255)
-                        b = min(b + 100, 255)
-                        selected_image.set_at((x, y), (r, g, b, a))
-            selected_image.unlock()
-            rotated_image = selected_image
+            rotated_image.fill((100, 100, 100), special_flags=pygame.BLEND_RGB_ADD)
 
-        center = virtual_to_screen(self.position)
+        center = virtual_to_screen(self.body.position)
         rect = rotated_image.get_rect(center=center)
         screen.blit(rotated_image, rect.topleft)

@@ -60,6 +60,22 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(tuple(robot.velocity), tuple(real_velocity_before))
         self.assertGreater((robot.desired_velocity ** 2).sum(), 0.0)
 
+    def test_only_one_primary_attacker_per_team(self):
+        for team, enemies, goal_x, own_x in (
+                (self.simulation.blue_team, self.simulation.red_team, 160.0, 10.0),
+                (self.simulation.red_team, self.simulation.blue_team, 10.0, 160.0)):
+            strategy = TeamStrategy(enemy_goal_pos=(goal_x, 65.0), ally_goal_x=own_x)
+            for robot in team.robots:
+                strategy.board.refresh(
+                    robot, self.simulation.ball, team.robots, enemies.robots)
+            self.assertIn(strategy.board.primary_id, (1, 2))
+            self.assertGreater(
+                strategy.board.attack_direction[0] * (goal_x - own_x), 0.0)
+
+    def test_unknown_profile_is_rejected(self):
+        with self.assertRaises(ValueError):
+            StrategyManager(profile="inexistente")
+
 
 if __name__ == "__main__":
     unittest.main()

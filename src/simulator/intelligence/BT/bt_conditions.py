@@ -1,7 +1,11 @@
 # src/intelligence/bt_conditions.py
-import numpy as np
-from .bt_core import *
-from ui.interface_config import * # Importa o centro do campo calculado
+import math
+
+from .blackboard import (
+    CENTER_X, CENTER_Y, GOAL_HALF_WIDTH, HALF_LENGTH, X_MAX, X_MIN, Y_MAX, Y_MIN,
+)
+from .bt_core import Node, Status
+from ui.interface_config import ATACKER1, ATACKER2, GOALKEEPER
 
 class IsBallNearWall(Node):
     def __init__(self, margin=3.5, field_bounds=None):
@@ -11,7 +15,7 @@ class IsBallNearWall(Node):
         """
         self.margin = margin
         if field_bounds is None:
-            field_bounds = (0.0, fieldC[0] * 2.0, 0.0, fieldC[1] * 2.0)
+            field_bounds = (X_MIN, X_MAX, Y_MIN, Y_MAX)
         self.x_min, self.x_max, self.y_min, self.y_max = field_bounds
 
     def tick(self, robot, ball, team, enemy_team, dt):
@@ -93,23 +97,21 @@ class IsNearWall(Node):
     """
     Retorna SUCCESS se o robô estiver muito perto das bordas do campo.
     """
-    def __init__(self, margin=15.0, field_width=150.0, field_height=130.0):
+    def __init__(self, margin=15.0):
         self.margin = margin
-        self.field_width = field_width
-        self.field_height = field_height
 
     def tick(self, robot, ball, team, enemy_team, dt):
         # Verifica se o X ou Y do robô estão nas zonas de margem (bordas)
-        if (robot.x < self.margin or robot.x > self.field_width - self.margin or
-            robot.y < self.margin or robot.y > self.field_height - self.margin):
+        if (robot.x < X_MIN + self.margin or robot.x > X_MAX - self.margin or
+            robot.y < Y_MIN + self.margin or robot.y > Y_MAX - self.margin):
             return Status.SUCCESS
         return Status.FAILURE
 
 class IsBallInDefenseZone(Node):
     """
-    Verifica se a bola está no nosso campo de defesa usando fieldC[0] (centro X).
+    Verifica se a bola está no nosso campo de defesa a partir do centro do campo.
     """
-    def __init__(self, field_center_x=fieldC[0]):
+    def __init__(self, field_center_x=CENTER_X):
         self.field_center_x = field_center_x
 
     def tick(self, robot, ball, team, enemy_team, dt):
@@ -155,4 +157,134 @@ class IsTangledWithRobot(Node):
             if robot.distance_to(obs.x, obs.y) < self.min_dist:
                 return Status.SUCCESS
                 
+        return Status.FAILURE
+
+
+# =============================================================================
+# CONDIÇÕES TÁTICAS (usam o quadro compartilhado da equipe)
+# =============================================================================
+class IsPrimaryAttacker(Node):
+    """SUCCESS para o atacante que chega primeiro à bola (ver Blackboard)."""
+    def __init__(self, board):
+        self.board = board
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        if robot.id_robot == self.board.primary_id:
+            return Status.SUCCESS
+        return Status.FAILURE
+
+
+class IsTeamDefending(Node):
+    """SUCCESS quando a bola ameaça o próprio campo."""
+    def __init__(self, board):
+        self.board = board
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        return Status.SUCCESS if self.board.defending else Status.FAILURE
+
+
+class IsAlignedToShoot(Node):
+    """
+    SUCCESS quando o robô está atrás da bola e alinhado com a direção de ataque.
+    A tolerância aumenta enquanto o chute está em andamento, para que o robô
+    não abandone a condução por um pequeno desvio.
+    """
+    def __init__(self, board, tolerance_deg=28.0, keep_tolerance_deg=50.0,
+                 max_distance=22.0):
+        self.board = board
+        self.enter_cos = math.cos(math.radians(tolerance_deg))
+        self.keep_cos = math.cos(math.radians(keep_tolerance_deg))
+        self.max_distance = max_distance
+        self.shooting = False
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        dx, dy = ball.x - robot.x, ball.y - robot.y
+        distance = math.hypot(dx, dy)
+        self.shooting = distance <= self.max_distance and (
+            (dx * self.board.attack_direction[0]
+             + dy * self.board.attack_direction[1]) / max(distance, 1e-6)
+            >= (self.keep_cos if self.shooting else self.enter_cos))
+        return Status.SUCCESS if self.shooting else Status.FAILURE
+
+
+class IsBallTrapped(Node):
+    """
+    SUCCESS quando a bola está presa em um canto ou na linha de fundo (fora do
+    gol) e ao alcance do robô. Ali não há espaço para ficar atrás dela: a saída
+    é girar para rebatê-la.
+    """
+    def __init__(self, board, reach=9.0):
+        self.board = board
+        self.reach = reach
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        if (self.board.ball_trapped
+                and robot.distance_to(ball.x, ball.y) < self.reach):
+            return Status.SUCCESS
+        return Status.FAILURE
+
+
+class IsStuck(Node):
+    """
+    SUCCESS quando as rodas recebem comando mas o robô não sai do lugar.
+    Ao detectar o travamento, mantém a manobra de saída por `escape_time`.
+    """
+    def __init__(self, detect_time=0.7, escape_time=0.45,
+                 min_command=12.0, max_speed=4.0):
+        self.detect_time = detect_time
+        self.escape_time = escape_time
+        self.min_command = min_command
+        self.max_speed = max_speed
+        self.blocked_for = 0.0
+        self.escape_left = 0.0
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        if self.escape_left > 0.0:
+            self.escape_left -= dt
+            return Status.SUCCESS
+        commanded = abs(robot.v_l + robot.v_r) / 2.0
+        if (commanded > self.min_command
+                and robot.body.velocity.length < self.max_speed):
+            self.blocked_for += dt
+        else:
+            self.blocked_for = 0.0
+        if self.blocked_for >= self.detect_time:
+            self.blocked_for = 0.0
+            self.escape_left = self.escape_time
+            return Status.SUCCESS
+        return Status.FAILURE
+
+
+class IsShotIncoming(Node):
+    """SUCCESS quando a trajetória da bola cruza a linha do goleiro no gol."""
+    def __init__(self, board, guard_advance, min_speed=12.0, horizon=2.5):
+        self.board = board
+        self.guard_advance = guard_advance
+        self.min_speed = min_speed
+        self.horizon = horizon
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        crossing = self.board.shot_crossing(
+            self.guard_advance, self.min_speed, self.horizon)
+        return Status.SUCCESS if crossing is not None else Status.FAILURE
+
+
+class IsBallClearable(Node):
+    """
+    SUCCESS quando a bola está na área, lenta, e o goleiro está entre ela e o
+    gol: a situação em que sair para afastar é seguro.
+    """
+    def __init__(self, board, max_advance=-54.0, half_height=33.0, max_speed=30.0):
+        self.board = board
+        self.max_advance = max_advance
+        self.half_height = half_height
+        self.max_speed = max_speed
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        ball_advance = self.board.advance(ball.x)
+        if (ball_advance < self.max_advance
+                and abs(ball.y - CENTER_Y) < self.half_height
+                and math.hypot(*self.board.ball_velocity) < self.max_speed
+                and self.board.advance(robot.x) < ball_advance - 2.0):
+            return Status.SUCCESS
         return Status.FAILURE

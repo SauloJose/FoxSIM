@@ -1,130 +1,132 @@
+"""
+strategies.py
+
+Monta as Behavior Trees de cada papel. A inteligência continua sendo uma árvore
+por robô; a coordenação entre eles passa pelo Blackboard da equipe.
+"""
+from dataclasses import dataclass
+
+from .blackboard import Blackboard
+from .bt_actions import (
+    ApproachBallNode, ClearBallNode, CoverDefenseNode, EscapeStuckNode,
+    GuardGoalNode, SaveShotNode, ShootNode, SpinClearanceNode,
+    SupportReboundNode, UpdateBlackboard,
+)
+from .bt_conditions import (
+    IsAlignedToShoot, IsBallClearable, IsBallTrapped, IsPrimaryAttacker,
+    IsShotIncoming, IsStuck, IsTeamDefending,
+)
 from .bt_core import Selector, Sequence
-from .bt_conditions import *
-from .bt_actions import *
-from ui.interface_config import GOALKEEPER, ATACKER1, ATACKER2, MID_GOALAREA_E, MID_GOALAREA_A, fieldC
+from ui.interface_config import (
+    ATACKER1, ATACKER2, GOALKEEPER, MID_GOALAREA_A, MID_GOALAREA_E,
+)
 
-# =============================================================================
-# CONSTANTES FÍSICAS E DE COMPORTAMENTO
-# =============================================================================
-GK_EMERGENCY_SPIN_DIST = 6.5 
-GK_EMERGENCY_SPIN_SPEED = 85.0 
-GK_INTERCEPT_DIST = 25.0 
-GK_MAX_OUT_DIST = 25.0
+GK_GUARD_ADVANCE = -69.0     # Linha do goleiro: 6 cm à frente do gol
+SPIN_SPEED = 85.0            # Velocidade das rodas nas rebatidas por giro
 
-ATK_WALL_MARGIN = 4.5      
-ATK_WALL_SPIN_DIST = 7.0    
-ATK_WALL_SPIN_SPEED = 85.0  
 
-SUP_SPEED = 15.0  
-SUP_AVOID_RADIUS = 0        # Desativado (era 15.0)
-SUP_AVOID_WEIGHT = 0.0      # Desativado (era 2.5)
+@dataclass(frozen=True)
+class Profile:
+    """
+    Postura tática de um time. Os perfis mudam decisões, não a física: todos os
+    robôs respeitam a mesma velocidade máxima.
+    """
+    support_depth: float      # Distância do apoio até a bola no ataque (cm)
+    support_limit: float      # Avanço máximo do apoio (cm a partir do centro)
+    cover_depth: float        # Distância da cobertura até a bola (cm)
+    shot_tolerance: float     # Desalinhamento aceito para iniciar o chute (graus)
 
-PROFILE_AGGRESSIVE_MULT = 1.4
-PROFILE_BALANCED_MULT = 1.0
-PROFILE_DEFENSIVE_MULT = 0.8
 
-TANGLE_MIN_DIST = 8.0        
-TANGLE_BALL_IGNORE_DIST = 18.0  
-RECOVERY_ESCAPE_SPEED = 5.0      # Para o ReverseNode (não usado no APF)
-
-CLOSEST_TO_BALL_HYSTERESIS = 10.0   # Aumentado de 5.0 para 10.0
-
-FIELD_BOUNDS = (0.0, fieldC[0] * 2.0, 0.0, fieldC[1] * 2.0)
-WALL_ESCAPE_MARGIN = 20.0
+PROFILES = {
+    "aggressive": Profile(20.0, 48.0, 22.0, 34.0),
+    "balanced": Profile(26.0, 40.0, 26.0, 28.0),
+    "defensive": Profile(38.0, 15.0, 32.0, 24.0),
+}
 
 
 class TeamStrategy:
+    """Fábrica das árvores de uma equipe."""
+
     def __init__(self, enemy_goal_pos=MID_GOALAREA_E, ally_goal_x=MID_GOALAREA_A[0]):
         self.enemy_goal_pos = enemy_goal_pos
         self.ally_goal_x = ally_goal_x
+        self.new_board()
 
-    def create_goalkeeper_tree(self):
-        ally_goal_x = self.ally_goal_x
+    def new_board(self):
+        """Cria um quadro tático novo; cada equipe deve ter o seu."""
+        self.board = Blackboard(attack_sign=self.enemy_goal_pos[0] - self.ally_goal_x)
+        return self.board
 
-        def gk_escape_direction(robot, ball, team, enemy_team):
-            return goal_escape_direction(ally_goal_x, fieldC[0])
+    def _with_board(self, behavior):
+        """Atualiza o quadro antes de decidir o comportamento."""
+        return Sequence([UpdateBlackboard(self.board), behavior])
 
-        return Selector([
-            # Recuperação de colisão: agora usa ReverseNode (ré simples) em vez de APF
-            Sequence([
-                IsTangledWithRobot(min_dist=TANGLE_MIN_DIST, ball_ignore_dist=TANGLE_BALL_IGNORE_DIST),
-                ReverseNode(reverse_speed=RECOVERY_ESCAPE_SPEED)
-            ]),
-            Sequence([
-                IsBallWithinDistance(max_distance=GK_EMERGENCY_SPIN_DIST),
-                SpinClearanceNode(spin_speed=GK_EMERGENCY_SPIN_SPEED, away_direction_fn=gk_escape_direction)
-            ]),
-            Sequence([
-                IsBallWithinDistance(max_distance=GK_INTERCEPT_DIST),
-                IsBallInGKZone(ally_goal_x=self.ally_goal_x, max_dist_x=GK_MAX_OUT_DIST),
-                InterceptBallNode() 
-            ]),
-            DefendGoalNode(goal_x=self.ally_goal_x)
-        ])
-
-    def _recovery_branch(self):
-        return Sequence([
-            IsTangledWithRobot(
-                min_dist=TANGLE_MIN_DIST,
-                ball_ignore_dist=TANGLE_BALL_IGNORE_DIST,
-            ),
-            ReverseNode(reverse_speed=RECOVERY_ESCAPE_SPEED),
-        ])
-
-    def _wall_escape_branch(self):
-        def wall_escape(robot, ball, team, enemy_team):
-            return wall_escape_direction(
-                ball.position,
-                FIELD_BOUNDS,
-                margin=WALL_ESCAPE_MARGIN,
-            )
-
-        return Sequence([
-            IsBallNearWall(margin=ATK_WALL_MARGIN),
-            IsBallWithinDistance(max_distance=ATK_WALL_SPIN_DIST),
-            SpinClearanceNode(
-                spin_speed=ATK_WALL_SPIN_SPEED,
-                away_direction_fn=wall_escape,
-            ),
-        ])
-
-    def _primary_attacker_branch(self, aggressiveness):
-        return Sequence([
-            IsClosestToBall(hysteresis=CLOSEST_TO_BALL_HYSTERESIS),
-            Selector([
-                self._wall_escape_branch(),
-                SimplePushToGoalNode(
-                    enemy_goal_pos=self.enemy_goal_pos,
-                    push_dist=18.0,
-                    approach_dist=12.0,
-                    speed_mult=aggressiveness,
-                ),
-            ]),
-        ])
-
-    def _support_branch(self):
-        return SupportAttackNode(
-            ally_goal_x=self.ally_goal_x,
-            enemy_goal_pos=self.enemy_goal_pos,
-            support_speed=SUP_SPEED,
-            avoid_radius=SUP_AVOID_RADIUS,
-            avoid_weight=SUP_AVOID_WEIGHT,
+    def _spin_clearance(self):
+        board = self.board
+        return SpinClearanceNode(
+            spin_speed=SPIN_SPEED,
+            away_direction_fn=lambda *_: board.clear_direction,
         )
 
-    def create_attacker_tree(self, aggressiveness=PROFILE_BALANCED_MULT):
-        """Monta a árvore de um atacante a partir de comportamentos nomeados."""
-        return Selector([
-            self._recovery_branch(),
-            self._primary_attacker_branch(aggressiveness),
-            self._support_branch(),
+    # --- Ramos ------------------------------------------------------------
+    def _recovery_branch(self):
+        return Sequence([IsStuck(), EscapeStuckNode(self.board)])
+
+    def _trapped_ball_branch(self):
+        return Sequence([IsBallTrapped(self.board), self._spin_clearance()])
+
+    def _primary_attacker_branch(self, profile):
+        return Sequence([
+            IsPrimaryAttacker(self.board),
+            Selector([
+                self._trapped_ball_branch(),
+                Sequence([
+                    IsAlignedToShoot(self.board, tolerance_deg=profile.shot_tolerance),
+                    ShootNode(self.board),
+                ]),
+                ApproachBallNode(self.board),
+            ]),
         ])
 
-    def create_tree_for_robot(self, robot, aggressiveness=PROFILE_BALANCED_MULT):
+    def _support_branch(self, profile):
+        return Selector([
+            Sequence([
+                IsTeamDefending(self.board),
+                CoverDefenseNode(self.board, depth=profile.cover_depth),
+            ]),
+            SupportReboundNode(
+                self.board,
+                depth=profile.support_depth,
+                max_advance=profile.support_limit,
+            ),
+        ])
+
+    # --- Árvores ----------------------------------------------------------
+    def create_goalkeeper_tree(self):
+        return self._with_board(Selector([
+            self._recovery_branch(),
+            self._trapped_ball_branch(),
+            Sequence([
+                IsShotIncoming(self.board, GK_GUARD_ADVANCE),
+                SaveShotNode(self.board, GK_GUARD_ADVANCE),
+            ]),
+            Sequence([IsBallClearable(self.board), ClearBallNode(self.board)]),
+            GuardGoalNode(self.board, GK_GUARD_ADVANCE),
+        ]))
+
+    def create_attacker_tree(self, profile=PROFILES["balanced"]):
+        return self._with_board(Selector([
+            self._recovery_branch(),
+            self._primary_attacker_branch(profile),
+            self._support_branch(profile),
+        ]))
+
+    def create_tree_for_robot(self, robot, profile=PROFILES["balanced"]):
         """Seleciona a árvore pelo papel do robô."""
         if robot.role == GOALKEEPER:
             return self.create_goalkeeper_tree()
         if robot.role in (ATACKER1, ATACKER2):
-            return self.create_attacker_tree(aggressiveness)
+            return self.create_attacker_tree(profile)
         raise ValueError(f"Papel de robô não suportado: {robot.role}")
 
 
@@ -132,20 +134,15 @@ class StrategyManager:
     """Constrói uma árvore independente para cada robô de uma equipe."""
 
     def __init__(self, profile="balanced", factory=None):
+        if profile not in PROFILES:
+            raise ValueError(f"Perfil desconhecido: {profile}. Use {', '.join(PROFILES)}.")
         self.factory = factory or TeamStrategy()
         self.profile = profile
 
     def build_trees_for_team(self, robots):
-        agg = PROFILE_BALANCED_MULT
-        if self.profile == "aggressive":
-            agg = PROFILE_AGGRESSIVE_MULT
-        elif self.profile == "defensive":
-            agg = PROFILE_DEFENSIVE_MULT
-
+        self.factory.new_board()
         return {
             robot.id_robot: self.factory.create_tree_for_robot(
-                robot,
-                aggressiveness=agg,
-            )
+                robot, PROFILES[self.profile])
             for robot in robots
         }
