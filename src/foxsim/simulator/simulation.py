@@ -139,6 +139,7 @@ class Simulation:
         self.blue_team.reset_positions()
         self.red_team.reset_positions()
         self.arbitrator_decision = None
+        self.time_accumulator = 0.0
         self.arbitrator.reset_match()
 
     def handle_events(self):
@@ -257,9 +258,9 @@ class Simulation:
         """
         Avança o jogo em `dt` segundos reais.
 
-        A inteligência e a física rodam em passos fixos de PHYSICS_DT; o tempo
-        que sobra fica acumulado para o próximo quadro. Assim o ritmo da partida
-        não depende do FPS.
+        O jogo todo roda em passos fixos de PHYSICS_DT; o tempo que sobra fica
+        acumulado para o próximo quadro. Assim o ritmo da partida não depende do
+        FPS, e a duração dela, em passos, não depende de SIMULATION_SPEED.
         """
         if self.is_game_paused:
             return
@@ -270,11 +271,11 @@ class Simulation:
         for _ in range(min(steps, MAX_STEPS_PER_FRAME)):
             self._step(PHYSICS_DT)
 
-        if self.game_started:
-            self.handle_arbitrator_decision(self.arbitrator.evaluate(dt))
-
     def _step(self, dt):
-        """Executa um passo fixo: decisão dos robôs, motores e física."""
+        """
+        Executa um passo fixo: decisão dos robôs, motores, física, cronômetro e
+        árbitro. É o único lugar em que o tempo da partida avança.
+        """
         if self.game_started and (
             not self.arbitrator.enabled
             or self.arbitrator.state == GameState.GAME_ON):
@@ -291,6 +292,10 @@ class Simulation:
         self.space.step(dt)
         self.ball.clamp_velocity()
         self.ball.apply_damping(dt)
+
+        self.timer.advance(dt)
+        if self.game_started:
+            self.handle_arbitrator_decision(self.arbitrator.evaluate(dt))
 
     def handle_arbitrator_decision(self, decision):
         """Ponto de extensão para decisões do árbitro e eventos da partida."""

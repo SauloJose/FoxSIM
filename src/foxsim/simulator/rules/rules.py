@@ -155,7 +155,7 @@ class GoalArea:
 # =============================================================================
 class Arbitrator:
     """
-    Avalia as regras a cada quadro, conta o tempo e reinicia o jogo sozinho.
+    Avalia as regras a cada passo da simulação, conta o tempo e reinicia o jogo sozinho.
 
     `evaluate(dt)` devolve uma decisão (ou None) e `apply_decision()` a executa.
     Para criar uma regra, escreva um método `_check_*` que devolva o resultado
@@ -258,7 +258,7 @@ class Arbitrator:
         self.timer.pause()
 
     def stop(self, delay=RESTART_DELAY):
-        """Bola parada: o jogo recomeça sozinho após `delay` segundos."""
+        """Bola parada: o jogo recomeça sozinho após `delay` segundos simulados."""
         self.state = GameState.STOP
         self.restart_in = delay
         self.timer.pause()
@@ -277,12 +277,12 @@ class Arbitrator:
         self._state_before_halt = None
 
     def evaluate(self, dt=0.0):
-        """Avalia um quadro e devolve a decisão tomada, ou None."""
+        """Avalia um passo de `dt` segundos simulados e devolve a decisão tomada, ou None."""
         if not self.enabled:
             return None
         if self.state == GameState.STOP:
             self.restart_in -= dt
-            if self.restart_in <= 0.0:
+            if self.restart_in <= self.timer.TOLERANCE:
                 self.game_on()
             return None
         if self.state != GameState.GAME_ON:

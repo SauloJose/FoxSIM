@@ -35,4 +35,4 @@ Cria os três robôs de um time e os reposiciona com `reset_positions()`.
 
 ## `Stopwatch` ([timer.py](timer.py))
 
-Cronômetro regressivo em tempo real, com pausa.
+Cronômetro regressivo em tempo simulado, com pausa. Só anda quando `advance(dt)` é chamado, uma vez por passo; não lê o relógio do computador.

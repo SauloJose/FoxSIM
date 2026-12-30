@@ -164,10 +164,11 @@ PHYSICS_DT = 1 / 60.0
 MAX_STEPS_PER_FRAME = 5        # Evita acúmulo de atraso em máquinas lentas
 
 # Ritmo do jogo: 1.0 é tempo real. O valor padrão mantém o ritmo original
-# (um passo de física por quadro a 100 FPS).
+# (um passo de física por quadro a 100 FPS). Muda só a velocidade com que a
+# partida é exibida: em passos simulados, ela dura sempre o mesmo.
 SIMULATION_SPEED = 100 / 60.0
 
-# Tempo de jogo, em segundos (regras 6 e 8.2 da VSSS)
+# Tempo de jogo, em segundos simulados (regras 6 e 8.2 da VSSS)
 TIMER_PARTY = 300              # Cada um dos 2 períodos. Reduza para testes rápidos
 EXTRA_TIME_DURATION = 180      # Prorrogação e gol de ouro
 SHOOTOUT_KICK_DURATION = 30    # Limite de cada cobrança na disputa de pênaltis

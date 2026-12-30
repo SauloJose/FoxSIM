@@ -17,23 +17,25 @@ O núcleo do FoxSIM: o mundo físico, os robôs e o árbitro. A estratégia fica
 run()
  ├─ handle_events()          teclado, mouse e janela
  ├─ update(dt)
- │   ├─ _step(PHYSICS_DT)    repetido conforme o tempo acumulado
- │   │    ├─ step() da estratégia de cada time (só com a bola em jogo)
- │   │    ├─ apply_motor_forces() em todos os robôs
- │   │    └─ space.step(), limite e atrito da bola
- │   └─ arbitrator.evaluate(dt) -> handle_arbitrator_decision()
+ │   └─ _step(PHYSICS_DT)    repetido conforme o tempo acumulado
+ │        ├─ step() da estratégia de cada time (só com a bola em jogo)
+ │        ├─ apply_motor_forces() em todos os robôs
+ │        ├─ space.step(), limite e atrito da bola
+ │        ├─ timer.advance()
+ │        └─ arbitrator.evaluate() -> handle_arbitrator_decision()
  └─ render()
 ```
 
-Essa ordem importa. A estratégia só define a velocidade desejada das rodas; os motores a convertem em força; o Pymunk resolve as colisões. O árbitro avalia o resultado uma vez por quadro.
+Essa ordem importa. A estratégia só define a velocidade desejada das rodas; os motores a convertem em força; o Pymunk resolve as colisões. O cronômetro anda e o árbitro avalia o resultado, também uma vez por passo.
 
 ## Tempo
 
-O passo da estratégia e da física é sempre `PHYSICS_DT` (1/60 s). O que varia com o FPS é quantos passos cabem em cada quadro, então a partida tem o mesmo ritmo em qualquer máquina que consiga acompanhar.
+O passo da estratégia, da física, do cronômetro e do árbitro é sempre `PHYSICS_DT` (1/60 s). O que varia com o FPS é quantos passos cabem em cada quadro, então a partida tem o mesmo ritmo em qualquer máquina que consiga acompanhar.
 
 - `SIMULATION_SPEED` acelera ou desacelera o jogo. No padrão, 1,67, são 100 passos por segundo real.
 - `MAX_STEPS_PER_FRAME` impede que uma máquina lenta acumule atraso.
-- O cronômetro e as contagens do árbitro usam **tempo real**. Mudar `SIMULATION_SPEED` não muda a duração da partida, só quanto acontece nela.
+- O cronômetro e as contagens do árbitro usam **tempo simulado**. Um período de 300 s são sempre 18.000 passos de bola em jogo. No ritmo padrão, eles passam em 3 minutos de relógio; com `SIMULATION_SPEED = 1.0`, em 5.
+- Com o jogo pausado, nada avança.
 
 ## Coordenadas
 
@@ -59,7 +61,7 @@ A classe de cada time é passada na criação: `Simulation(blue_strategy=MyTeam,
 | Método ou atributo | Uso |
 |---|---|
 | `run()` | Executa até a janela fechar |
-| `update(dt)` | Avança `dt` segundos reais |
+| `update(dt)` | Avança o que cabe em `dt` segundos de relógio, multiplicado por `SIMULATION_SPEED` |
 | `reset()` | Volta ao estado inicial sem recriar a simulação |
 | `set_arbitrator_enabled(False)` | Testa situações sem as regras |
 | `set_fullscreen(True)` | Entra em tela cheia |
@@ -84,7 +86,7 @@ for _ in range(1000):
 print(simulation.arbitrator.score, simulation.ball.position)
 ```
 
-O cronômetro continua em tempo real nesse modo, então um laço rápido como esse avança o jogo sem gastar o tempo da partida.
+O cronômetro acompanha a simulação, então um laço rápido como esse também chega ao fim da partida mais cedo.
 
 ## Onde mexer
 

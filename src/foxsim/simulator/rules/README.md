@@ -33,7 +33,7 @@ Em `Decisions`, o sufixo `ALLY` ou `ENEMY` indica o time **beneficiado**.
 
 Dois períodos de 5 minutos, com a primeira saída sorteada e a segunda do outro time (6 e 7). Com `ALLOW_DRAW = False`, o empate leva a prorrogação de 3 minutos, três pênaltis por time, cobranças alternadas até a quinta e gol de ouro (8.2).
 
-Após cada decisão o jogo fica em `STOP` por `RESTART_DELAY` segundos e recomeça sozinho. Os tempos ficam em [config.py](../../config.py) e são contados em tempo real, como o cronômetro.
+Após cada decisão o jogo fica em `STOP` por `RESTART_DELAY` segundos e recomeça sozinho. Os tempos ficam em [config.py](../../config.py) e são contados em tempo simulado, como o cronômetro.
 
 ## Interpretações
 

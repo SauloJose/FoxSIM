@@ -256,9 +256,9 @@ Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais 
 
 | Constante | Significado | Padrão |
 |---|---|---|
-| `TIMER_PARTY` | Duração de cada um dos dois tempos (s) | 300 |
+| `TIMER_PARTY` | Duração de cada um dos dois tempos (s simulados) | 300 |
 | `ALLOW_DRAW` | Aceita empate; `False` leva a prorrogação e pênaltis | `True` |
-| `SIMULATION_SPEED` | Ritmo do jogo (1.0 = tempo real) | 1.67 |
+| `SIMULATION_SPEED` | Ritmo de exibição (1.0 = tempo real); não muda a duração simulada | 1.67 |
 | `ROBOT_MAX_SPEED` | Velocidade máxima do robô (cm/s) | 35 |
 | `FPS` | Limite de quadros por segundo | 100 |
 
