@@ -1,4 +1,5 @@
 import os
+import random
 
 import pygame
 import pymunk
@@ -16,11 +17,14 @@ from foxsim.config import *
 class Simulation:
     """Controla o ciclo de vida, entrada, atualização e renderização do jogo."""
 
-    def __init__(self, blue_strategy=None, red_strategy=None):
+    def __init__(self, blue_strategy=None, red_strategy=None, seed=None):
         """
         blue_strategy, red_strategy: a classe Strategy de cada time, ou None para
         deixá-lo parado.
+        seed: semente do sorteio do árbitro. Com a mesma semente e as mesmas
+        estratégias, a partida se repete passo a passo. None sorteia uma nova.
         """
+        self.rng = random.Random(seed)
         pygame.init()
         self._create_window()
         self._create_world()
@@ -102,6 +106,7 @@ class Simulation:
             self.red_team,
             self.interface,
             self.timer,
+            rng=self.rng,
         )
 
     def set_arbitrator_enabled(self, enabled):

@@ -36,9 +36,8 @@ class SimulatedTimeTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def start(self, strategy=None):
-        simulation = Simulation(blue_strategy=strategy, red_strategy=strategy)
+        simulation = Simulation(blue_strategy=strategy, red_strategy=strategy, seed=1)
         self.addCleanup(simulation.shutdown)
-        simulation.arbitrator.rng.seed(1)
         simulation.game_started = True
         simulation.arbitrator.start_match()
         return simulation

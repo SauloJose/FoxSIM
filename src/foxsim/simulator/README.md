@@ -88,6 +88,15 @@ print(simulation.arbitrator.score, simulation.ball.position)
 
 O cronômetro acompanha a simulação, então um laço rápido como esse também chega ao fim da partida mais cedo.
 
+## Reprodutibilidade
+
+`Simulation(..., seed=42)` cria o gerador de números aleatórios usado pelo árbitro. A mesma semente, com as mesmas estratégias e sem interferência do mouse ou do teclado, leva ao mesmo estado em cada passo, inclusive em processos separados.
+
+- O único sorteio do simulador é o time que dá a **primeira saída**. As estratégias da pasta `intelligence` não sorteiam nada. Logo, para um mesmo par de estratégias e o mesmo lado do campo, existem só **duas** partidas diferentes, por mais sementes que se usem.
+- Nada na partida depende do relógio do computador, do FPS nem do tamanho da janela.
+- Se a sua estratégia usar números aleatórios, crie nela um `random.Random` com semente própria. Não use o gerador global nem o relógio.
+- `reset()` não reinicia o gerador nem as estratégias. Para repetir uma partida, crie outra `Simulation`.
+
 ## Onde mexer
 
 | Quero… | Arquivo |
