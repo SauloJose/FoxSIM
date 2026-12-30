@@ -25,6 +25,20 @@ O comando vira força em `apply_motor_forces()`, chamado uma vez por passo de f�
 
 Disco com velocidade limitada (`max_velocity`, 100 cm/s) e um atrito leve aplicado a cada passo.
 
+## Como robô e bola perdem velocidade
+
+O Pymunk não tem amortecimento por corpo, só o do espaço inteiro. Estas são as perdas que existem:
+
+| Causa | Robô | Bola |
+|---|---|---|
+| Motores (`apply_motor_forces()`) | Levam a velocidade ao valor comandado, limitados a 600 cm/s² e 60 rad/s² (6 vezes isso nas manobras com `priority=True`). Freiam também o deslize lateral | — |
+| Atrito com o solo (`Ball.apply_damping()`) | — | Velocidade × 0,9995 por passo: perde cerca de 3% por segundo. Abaixo de 0,001 cm/s, para |
+| `space.damping = 0.9995` | Velocidade × 0,9995 por **segundo**: desprezível | O mesmo; é a única perda do giro fora dos contatos |
+| Colisões | Atrito 0,8 e restituição 0,2 | Atrito 0,8 e restituição 0,3 |
+| Limite | Comando de `go_to_point()` até 35 cm/s por roda | 100 cm/s |
+
+Nas colisões, o Pymunk multiplica os coeficientes dos dois corpos; os das paredes são atrito 0,5 e restituição 0,1. Quando o árbitro para o jogo, `stop()` zera a velocidade dos robôs. Esses valores são ajustes do simulador, não medidas.
+
 ## `Field` ([field.py](field.py))
 
 Cria as paredes e os cantos chanfrados e define as áreas lógicas (`goal_area_ally`, `goalkeeper_area_enemy` etc.), que não colidem e têm `contains(ponto)`.

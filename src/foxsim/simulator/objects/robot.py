@@ -100,9 +100,6 @@ class Robot:
         self.body.angle = np.radians(initial_angle)
         self.body.velocity = (0.0, 0.0)
         self.body.angular_velocity = 0.0
-        # Amortecimentos para evitar oscilações e deslizes excessivos
-        self.body.damping = 0.98
-        self.body.angular_damping = 0.98
 
         # Shape retangular (vértices relativos ao centro)
         half_w = self.width / 2
