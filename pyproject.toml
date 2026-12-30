@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foxsim"
+description = "Simulador 2D de futebol de robôs (VSSS) para testar estratégias em Python"
+readme = "src/foxsim/README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "SauloJose" }]
+keywords = ["robotics", "robot-soccer", "vsss", "simulator", "pygame", "pymunk"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Games/Entertainment :: Simulation",
+]
+dynamic = ["version", "dependencies"]
+
+[project.urls]
+Repository = "https://github.com/SauloJose/FoxSIM"
+
+[tool.setuptools]
+include-package-data = false   # Vale só a lista de package-data, abaixo
+
+[tool.setuptools.dynamic]
+version = { attr = "foxsim.config.VERSION" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["foxsim*"]
+namespaces = false
+
+# Só as imagens que o simulador carrega; assets/archive fica de fora.
+[tool.setuptools.package-data]
+foxsim = ["assets/branding/logo_minus.png", "assets/field/*.png", "assets/sprites/*.png"]

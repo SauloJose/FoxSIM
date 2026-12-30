@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 import pygame
 
-from simulator.simulation import Simulation
-from ui.interface_config import (
+from foxsim.simulator.simulation import Simulation
+from foxsim.config import (
     PHYSICS_DT,
     SIMULATION_SPEED,
     WINDOW_HEIGHT,
@@ -40,6 +40,17 @@ class SimulationTests(unittest.TestCase):
             mod=pygame.KMOD_CTRL,
         )
         self.simulation._handle_key(event)
+
+    def test_go_to_point_updates_target_without_overwriting_real_velocity(self):
+        robot = self.simulation.blue_team.robots[1]
+        real_velocity_before = robot.velocity.copy()
+        target = robot.position + [20.0, 10.0]
+
+        robot.go_to_point(target, target_angle=None, dt=1 / 60)
+
+        self.assertEqual(tuple(robot.target_position), tuple(target))
+        self.assertEqual(tuple(robot.velocity), tuple(real_velocity_before))
+        self.assertGreater((robot.desired_velocity ** 2).sum(), 0.0)
 
     def test_robot_order_and_ids(self):
         self.assertEqual(
