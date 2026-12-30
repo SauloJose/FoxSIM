@@ -122,6 +122,8 @@ class Arbitrator:
         self.state = GameState.HALT
         self.ball_stuck_time = 0.0
         self._last_ball_position = self.ball.position.copy()
+        self.ally_pontuation = 0
+        self.enemy_pontuation = 0
         self.timer.reset()
 
     def halt(self):

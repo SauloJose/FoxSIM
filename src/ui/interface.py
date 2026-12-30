@@ -1,24 +1,53 @@
-import pygame
 import numpy as np
+import pygame
 import pymunk
-from ui.interface_config import *
+
 from simulator.objects.ball import Ball
-from simulator.objects.robot import Robot
 from simulator.objects.field import Field
+from ui.interface_config import *
+
+TEXT_COLOR = (0, 0, 0)
+OK_COLOR = (0, 130, 0)
+NO_COLOR = (200, 0, 0)
+BLUE = (0, 0, 255)
+RED = (255, 0, 0)
+
+SHORTCUTS = (
+    ("F11 / Esc", "tela cheia / sair"),
+    ("P", "pausar / continuar"),
+    ("D", "debug da estratégia"),
+    ("C", "objetos de colisão"),
+    ("Ctrl+1/2/3", "alvo G / A1 / A2"),
+    ("Ctrl+4", "todos os alvos"),
+)
+
+MATCH_STATES = {
+    "HALT": ("AGUARDANDO", NO_COLOR),
+    "STOP": ("PARADO", NO_COLOR),
+    "GAME_ON": ("BOLA EM JOGO", OK_COLOR),
+}
+
 
 class Interface:
+    """
+    Desenha a partida: placar no topo, campo à esquerda e painel à direita.
+
+    O que não muda entre quadros (campo, molduras, botões e rótulos) é desenhado
+    uma única vez em `self.background`; textos variáveis passam por um cache.
+    """
+    MAX_CACHED_TEXTS = 512
+
     def __init__(self, screen):
-        pygame.display.set_caption(f"FoxSIM v{VERSION} - Simulador de futebol de robôs - por: Saulo José")
-
-        self.field_image = pygame.image.load("src/assets/field.png")
-        self.field_image = pygame.transform.scale(self.field_image, (int(WINDOWS_FIELD_WIDTH_PX), int(WINDOWS_FIELD_HEIGHT_PX)))
-
-        icone = pygame.image.load("src/assets/logo_minus.png")
-        pygame.display.set_icon(icone)
-
+        self.set_window_identity()
         self.screen = screen
-        self.start_button = pygame.Rect(50, WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX + 20, BUTTON_WIDTH, BUTTON_HEIGHT)
-        self.reset_button = pygame.Rect(50, WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX + 20 + BUTTON_HEIGHT + BUTTON_SPACING, BUTTON_WIDTH, BUTTON_HEIGHT)
+        self.fonts = {
+            "Timer": self._font("OCR A Extended", 36),
+            "Timer_small": self._font("OCR A Extended", 18),
+            "Buttons": self._font("Verdana", 14),
+            "Title": self._font("Verdana", 9, bold=True),
+            "Panel": self._font("Verdana", 8),
+        }
+        self._text_cache = {}
 
         self.draw_collision_objects = None
         self.target_debug = False
@@ -27,26 +56,95 @@ class Interface:
         self.target_debug_ids = set()
         self.fps = 0.0
         self.arbitrator_decision = None
-
-        top = self.start_button.top
-        bottom = self.reset_button.bottom
-        left = self.start_button.right + 10
-        width = BUTTON_WIDTH * 1.3
-        height = bottom - top
-        self.exibition_label = pygame.Rect(left, top, width, height)
-
-        self.fonts = {
-            "Arial": pygame.font.SysFont("Arial", 30),
-            "Arial_small": pygame.font.SysFont("fixed", 11),
-            "Menu": pygame.font.SysFont("Comic Sans MS", 20),
-            "Timer": pygame.font.SysFont("OCR A Extended", 36),
-            "Timer_small": pygame.font.SysFont("OCR A Extended", 18),
-            "Buttons": pygame.font.SysFont("Verdana", 20),
-            "Arcade": pygame.font.SysFont("Fixedsys", 40),
-            "Arcade_small": pygame.font.SysFont("Fixedsys", 25),
-        }
-
         self.score = [0, 0]
+
+        self._create_layout()
+        self.background = self._render_background()
+
+    @staticmethod
+    def set_window_identity():
+        """Título e ícone; precisam ser refeitos quando a janela é recriada."""
+        pygame.display.set_caption(f"FoxSIM v{VERSION} - Simulador de futebol de robôs - por: Saulo José")
+        pygame.display.set_icon(pygame.image.load(ASSETS_DIR / "logo_minus.png"))
+
+    @staticmethod
+    def _font(name, size, bold=False):
+        return pygame.font.SysFont(name, ui(size), bold=bold)
+
+    def _create_layout(self):
+        """Distribui os blocos do painel lateral de cima para baixo."""
+        margin = ui(10)
+        left = WINDOWS_FIELD_WIDTH_PX + margin
+        width = SIDEBAR_WIDTH_PX - 2 * margin
+        half = (width - margin) // 2
+        self.row_height = ui(14)
+
+        self.start_button = pygame.Rect(left, margin, half, ui(34))
+        self.reset_button = pygame.Rect(left + half + margin, margin, half, ui(34))
+        self.status_box = pygame.Rect(
+            left, self.start_button.bottom + margin, width, ui(24) + 7 * self.row_height)
+        self.robots_box = pygame.Rect(
+            left, self.status_box.bottom + margin, width, ui(24) + 3 * ui(32))
+        self.help_box = pygame.Rect(
+            left, self.robots_box.bottom + margin, width,
+            ui(24) + len(SHORTCUTS) * self.row_height)
+        self.fullscreen_button = pygame.Rect(
+            left, self.help_box.bottom + ui(8), width, ui(22))
+
+    def _render_background(self):
+        """Pré-desenha tudo que é estático na janela."""
+        background = pygame.Surface(self.screen.get_size()).convert()
+        background.fill(PANEL_COLOR)
+        field_image = pygame.image.load(ASSETS_DIR / "field.png").convert()
+        background.blit(
+            pygame.transform.smoothscale(
+                field_image, (WINDOWS_FIELD_WIDTH_PX, WINDOWS_FIELD_HEIGHT_PX)),
+            (0, SCOREBOARD_HEIGHT_PX))
+
+        for button, color, label in ((self.start_button, (0, 220, 0), "Iniciar"),
+                                     (self.reset_button, (235, 40, 40), "Resetar"),
+                                     (self.fullscreen_button, (150, 180, 230), "Tela cheia")):
+            pygame.draw.rect(background, color, button, border_radius=ui(4))
+            text = self.fonts["Buttons"].render(label, True, TEXT_COLOR)
+            background.blit(text, text.get_rect(center=button.center))
+
+        for box, title in ((self.status_box, "PARTIDA"),
+                           (self.robots_box, "ROBÔS (posição em cm, ângulo)"),
+                           (self.help_box, "ATALHOS")):
+            pygame.draw.rect(background, (225, 225, 225), box, border_radius=ui(4))
+            pygame.draw.rect(background, (90, 90, 90), box, width=1, border_radius=ui(4))
+            background.blit(self.fonts["Title"].render(title, True, TEXT_COLOR),
+                            (box.left + ui(6), box.top + ui(4)))
+
+        for row, (key, description) in enumerate(SHORTCUTS):
+            y = self._row_y(self.help_box, row)
+            background.blit(self.fonts["Title"].render(key, True, TEXT_COLOR),
+                            (self.help_box.left + ui(6), y))
+            background.blit(self.fonts["Panel"].render(description, True, TEXT_COLOR),
+                            (self.help_box.left + ui(72), y))
+
+        center_offset = ui(60)
+        for label, color, x in (("Time A", BLUE, center_offset),
+                                ("Time B", RED, WINDOWS_FIELD_WIDTH_PX - center_offset)):
+            text = self.fonts["Timer_small"].render(label, True, color)
+            background.blit(text, text.get_rect(midtop=(x, 0)))
+        return background
+
+    def _row_y(self, box, row):
+        return box.top + ui(20) + row * self.row_height
+
+    def _text(self, screen, font, text, color, **anchor):
+        """Desenha um texto reaproveitando a superfície já renderizada."""
+        key = (font, text, color)
+        surface = self._text_cache.get(key)
+        if surface is None:
+            if len(self._text_cache) >= self.MAX_CACHED_TEXTS:
+                self._text_cache.clear()
+            surface = self.fonts[font].render(text, True, color)
+            self._text_cache[key] = surface
+        rect = surface.get_rect(**anchor)
+        screen.blit(surface, rect)
+        return rect
 
     def update_score(self, team):
         if team == 1:
@@ -72,20 +170,20 @@ class Interface:
             "ALLY_GOAL": "GOL A",
             "ENEMY_GOAL": "GOL B",
             "FINISH": "FIM DE JOGO",
-            "RESTART": "REINICIO",
+            "RESTART": "REINÍCIO",
             "FOUL_ALLY": "FALTA A",
             "FOUL_ENEMY": "FALTA B",
-            "PENALTY_ALLY": "PENALTI A",
-            "PENALTY_ENEMY": "PENALTI B",
-            "GK_AREA_VIOLATION_ALLY": "INVASAO A",
-            "GK_AREA_VIOLATION_ENEMY": "INVASAO B",
+            "PENALTY_ALLY": "PÊNALTI A",
+            "PENALTY_ENEMY": "PÊNALTI B",
+            "GK_AREA_VIOLATION_ALLY": "INVASÃO A",
+            "GK_AREA_VIOLATION_ENEMY": "INVASÃO B",
             "THROW_IN_ALLY": "LATERAL A",
             "THROW_IN_ENEMY": "LATERAL B",
             "CORNER_ALLY": "ESCANTEIO A",
             "CORNER_ENEMY": "ESCANTEIO B",
             "GOALKICK_ALLY": "TIRO META A",
             "GOALKICK_ENEMY": "TIRO META B",
-            "DROP_BALL": "BOLA AO CHAO",
+            "DROP_BALL": "BOLA AO CHÃO",
         }
         infractions = {
             "RESTART",
@@ -97,107 +195,8 @@ class Interface:
             "GK_AREA_VIOLATION_ENEMY",
         }
         message = messages.get(decision_name, "JOGO NORMAL")
-        color = (200, 0, 0) if decision_name in infractions else (0, 180, 0)
+        color = NO_COLOR if decision_name in infractions else OK_COLOR
         return message, color
-
-    def draw_robot_logs(self, screen, blue_team, red_team):
-        # A caixa de logs ficará à direita da caixa de exibição
-        left = self.exibition_label.right + 15
-        top = self.exibition_label.top
-
-        # Espaçamentos reduzidos para maior compactação
-        padding = 10
-        row_height = 30    # Altura de cada robô bem mais enxuta
-        img_offset_x = 30  # Distância da imagem ao texto
-        column_gap = 30    # Espaço horizontal entre as duas colunas
-        font_size = 11
-        max_robots = max(len(blue_team.robots), len(red_team.robots))
-        if max_robots == 0:
-            return
-
-        # Fonte dedicada e menor (tamanho 9) para esta área
-        font_log = pygame.font.SysFont("Arial",font_size)
-
-        # Função auxiliar para extrair o theta (ângulo)
-        def get_theta(robot):
-            if hasattr(robot, 'angle'):
-                return np.degrees(robot.angle)
-            elif hasattr(robot, 'direction'):
-                return np.degrees(np.arctan2(robot.direction[1], robot.direction[0]))
-            return 0.0
-
-        # --- 1. CÁLCULO DE LARGURAS DAS COLUNAS ---
-        max_blue_width = 0
-        for robot in blue_team.robots:
-            theta = get_theta(robot)
-            p_str = f"p: [{robot.x:.1f}, {robot.y:.1f}]"
-            d_str = f"d: [{theta:.1f}°]"
-            
-            w_p = font_log.size(p_str)[0]
-            w_d = font_log.size(d_str)[0]
-            max_w = max(w_p, w_d) + img_offset_x
-
-            if max_w > max_blue_width:
-                max_blue_width = max_w
-
-        max_red_width = 0
-        for robot in red_team.robots:
-            theta = get_theta(robot)
-            p_str = f"p: [{robot.x:.1f}, {robot.y:.1f}]"
-            d_str = f"d: [{theta:.1f}°]"
-            
-            w_p = font_log.size(p_str)[0]
-            w_d = font_log.size(d_str)[0]
-            max_w = max(w_p, w_d) + img_offset_x
-
-            if max_w > max_red_width:
-                max_red_width = max_w
-
-        # --- 2. DIMENSIONAMENTO DA CAIXA ---
-        total_width = padding + max_blue_width + column_gap + max_red_width + padding
-        total_height = padding + (max_robots * row_height) + padding
-
-        info_rect = pygame.Rect(left, top, total_width, total_height)
-        pygame.draw.rect(screen, (0, 0, 0), info_rect, width=1)
-
-        # --- 3. RENDERIZAÇÃO ---
-        col1_x = info_rect.left + padding
-        col2_x = col1_x + max_blue_width + column_gap
-        start_y = info_rect.top + padding
-
-        for i in range(max_robots):
-            y_pos = start_y + (i * row_height)
-
-            # --- Coluna Azul ---
-            if i < len(blue_team.robots):
-                robot = blue_team.robots[i]
-                theta = get_theta(robot)
-
-                if hasattr(robot, 'image') and robot.image:
-                    img_y = y_pos + (row_height // 2) - (robot.image.get_height() // 2)
-                    screen.blit(robot.image, (col1_x, img_y))
-
-                surf_d = font_log.render(f"d: [{theta:.1f}°]", True, (0, 0, 255))
-
-                # Linha 1 colada na linha 2 com apenas 10px de offset vertical
-                surf_p = font_log.render(f"p: [{robot.x:.1f}, {robot.y:.1f}]", True, (0, 0, 255))
-                screen.blit(surf_p, (col1_x + img_offset_x, y_pos + 1))
-                screen.blit(surf_d, (col1_x + img_offset_x, y_pos + 11))
-
-            # --- Coluna Vermelha ---
-            if i < len(red_team.robots):
-                robot = red_team.robots[i]
-                theta = get_theta(robot)
-
-                if hasattr(robot, 'image') and robot.image:
-                    img_y = y_pos + (row_height // 2) - (robot.image.get_height() // 2)
-                    screen.blit(robot.image, (col2_x, img_y))
-
-                surf_d = font_log.render(f"d: [{theta:.1f}°]", True, (255, 0, 0))
-
-                surf_p = font_log.render(f"p: [{robot.x:.1f}, {robot.y:.1f}]", True, (255, 0, 0))
-                screen.blit(surf_p, (col2_x + img_offset_x, y_pos + 1))
-                screen.blit(surf_d, (col2_x + img_offset_x, y_pos + 11))
 
     def _draw_target_debug(self, screen, robots, target_debug_ids):
         """Desenha target, velocidades e curva desejada dos robôs selecionados."""
@@ -208,18 +207,18 @@ class Interface:
             robot_screen = virtual_to_screen(robot.position)
             target_screen = virtual_to_screen(robot.target_position)
             color = (0, 120, 255) if robot.team == BLUE_TEAM else (255, 80, 80)
-            pygame.draw.line(screen, color, robot_screen, target_screen, 2)
-            pygame.draw.circle(screen, color, target_screen, 7, 2)
+            pygame.draw.line(screen, color, robot_screen, target_screen, ui(2))
+            pygame.draw.circle(screen, color, target_screen, ui(7), 2)
             pygame.draw.line(screen, color,
-                             (target_screen[0] - 5, target_screen[1]),
-                             (target_screen[0] + 5, target_screen[1]), 2)
+                             (target_screen[0] - ui(5), target_screen[1]),
+                             (target_screen[0] + ui(5), target_screen[1]), 2)
             pygame.draw.line(screen, color,
-                             (target_screen[0], target_screen[1] - 5),
-                             (target_screen[0], target_screen[1] + 5), 2)
+                             (target_screen[0], target_screen[1] - ui(5)),
+                             (target_screen[0], target_screen[1] + ui(5)), 2)
 
             # Orientação atual do robô.
             self._draw_arrow(screen, (255, 0, 0), robot_screen,
-                             (robot.direction[0], -robot.direction[1]), 25.0)
+                             (robot.direction[0], -robot.direction[1]), ui(25))
 
             # A velocidade desejada é uma linha simples, sem ponta de seta.
             self._draw_velocity_line(screen, (255, 165, 0), robot_screen,
@@ -247,8 +246,8 @@ class Interface:
         pygame.draw.line(screen, color, origin, end, 2)
         pygame.draw.polygon(screen, color, [
             end,
-            end - direction * 7 + perpendicular * 4,
-            end - direction * 7 - perpendicular * 4,
+            end - direction * ui(7) + perpendicular * ui(4),
+            end - direction * ui(7) - perpendicular * ui(4),
         ])
 
     def _draw_velocity_line(self, screen, color, origin, vector):
@@ -258,191 +257,107 @@ class Interface:
             return
         screen_vector = np.array([vector[0], -vector[1]])
         direction = screen_vector / speed
-        length = min(50.0, speed)
+        length = ui(min(50.0, speed))
         end = np.asarray(origin, dtype=float) + direction * length
         pygame.draw.line(screen, color, origin, end, 3)
 
+    def _draw_collision_shapes(self, screen, ball, robots, field):
+        """Desenha os limites geométricos usados pelo Pymunk."""
+        green, cyan = (0, 255, 0), (0, 255, 255)
+        pygame.draw.circle(screen, green, virtual_to_screen(ball.body.position),
+                           int(ball.shape.radius / SCALE_PX_TO_CM), 2)
+        for robot in robots:
+            vertices = [virtual_to_screen(robot.body.local_to_world(v))
+                        for v in robot.shape.get_vertices()]
+            pygame.draw.polygon(screen, green, vertices, 2)
+
+        for shape in field.space.shapes:
+            if shape.body.body_type != pymunk.Body.STATIC:
+                continue
+            if isinstance(shape, pymunk.Segment):
+                pygame.draw.line(screen, cyan, virtual_to_screen(shape.a),
+                                 virtual_to_screen(shape.b), 2)
+            elif isinstance(shape, pymunk.Circle):
+                pygame.draw.circle(
+                    screen, cyan, virtual_to_screen(shape.body.position + shape.offset),
+                    int(shape.radius / SCALE_PX_TO_CM), 2)
+
+        for area in (field.goal_area_ally, field.goal_area_enemy):
+            left, top = virtual_to_screen(
+                (area.x - area.width / 2, area.y + area.height / 2))
+            pygame.draw.rect(screen, green, (
+                left, top, int(area.width / SCALE_PX_TO_CM),
+                int(area.height / SCALE_PX_TO_CM)), 2)
+
+    def _draw_scoreboard(self, screen, time_left):
+        self._text(screen, "Timer", str(self.score[0]), BLUE, midtop=(ui(60), ui(15)))
+        self._text(screen, "Timer", str(self.score[1]), RED,
+                   midtop=(WINDOWS_FIELD_WIDTH_PX - ui(60), ui(15)))
+
+        clock_rect = pygame.Rect(0, 0, ui(150), ui(42))
+        clock_rect.center = (WINDOWS_FIELD_WIDTH_PX // 2, SCOREBOARD_HEIGHT_PX // 2)
+        pygame.draw.rect(screen, (0, 0, 0), clock_rect)
+        minutes, seconds = divmod(int(time_left), 60)
+        self._text(screen, "Timer", f"{minutes:02}:{seconds:02}", (255, 255, 255),
+                   center=clock_rect.center)
+
+    def _draw_status(self, screen, match_state):
+        def yes_no(value):
+            return ("SIM", OK_COLOR) if value else ("NÃO", NO_COLOR)
+
+        rows = (
+            ("FPS", (str(int(round(self.fps))), TEXT_COLOR)),
+            ("Estado", MATCH_STATES.get(match_state, ("SEM ÁRBITRO", TEXT_COLOR))),
+            ("Árbitro", self._arbitrator_status()),
+            ("Rodando", yes_no(self.running)),
+            ("Pausado", yes_no(self.is_game_paused)),
+            ("Colisão", yes_no(self.draw_collision_objects)),
+        )
+        label_x = self.status_box.left + ui(6)
+        value_x = self.status_box.left + ui(62)
+        for row, (label, (value, color)) in enumerate(rows):
+            y = self._row_y(self.status_box, row)
+            self._text(screen, "Panel", label, TEXT_COLOR, topleft=(label_x, y))
+            self._text(screen, "Title", value, color, topleft=(value_x, y))
+
+        y = self._row_y(self.status_box, len(rows))
+        self._text(screen, "Panel", "Debug", TEXT_COLOR, topleft=(label_x, y))
+        for robot_id, label in enumerate(("G", "A1", "A2")):
+            active = self.target_debug and robot_id in self.target_debug_ids
+            self._text(screen, "Title", label, OK_COLOR if active else NO_COLOR,
+                       topleft=(value_x + robot_id * ui(24), y))
+
+    def _draw_robot_logs(self, screen, robots):
+        """Lista posição e ângulo de cada robô, uma coluna por time."""
+        column_width = self.robots_box.width // 2
+        for robot in robots:
+            is_blue = robot.team == BLUE_TEAM
+            x = self.robots_box.left + ui(4) + (0 if is_blue else column_width)
+            y = self.robots_box.top + ui(22) + robot.id_robot * ui(32)
+            color = BLUE if is_blue else RED
+            screen.blit(robot.initial_image, (x, y))
+            text_x = x + robot.initial_image.get_width() + ui(4)
+            angle = int(round(np.degrees(robot.angle))) % 360
+            self._text(screen, "Panel", f"{robot.x:.0f}, {robot.y:.0f}", color,
+                       topleft=(text_x, y + ui(2)))
+            self._text(screen, "Panel", f"{angle}°", color,
+                       topleft=(text_x, y + ui(14)))
+
     def draw(self, time_left, screen, ball: Ball, robots: list, field: Field,
-             target_debug_ids=None):
-        screen.fill((200, 200, 200))
+             target_debug_ids=None, match_state=None):
+        screen.blit(self.background, (0, 0))
 
-        minutes = int(time_left // 60)
-        seconds = int(time_left % 60)
-
-        # Área de configuração
-        pygame.draw.rect(screen, (200, 200, 200), (0, WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX,
-                                                    WINDOWS_FIELD_WIDTH_PX + SIDEBAR_WIDTH_PX, CONFIG_HEIGHT_PX))
-
-        # Campo de jogo
-        screen.blit(self.field_image, (0, SCOREBOARD_HEIGHT_PX))
-
-        # Desenha robôs e bola
         for robot in robots:
             robot.draw(screen)
         ball.draw(screen)
 
         if self.target_debug:
             self._draw_target_debug(screen, robots, target_debug_ids)
-
         if self.target_debug or self.draw_collision_objects:
             self._draw_ball_velocity(screen, ball)
-
-        # Desenho extra se ativado
         if self.draw_collision_objects:
-            # --- Desenho dos objetos de colisão (Pymunk) ---
-            # Bola: shape circular
-            if ball.shape:
-                center_screen = virtual_to_screen(ball.body.position)
-                radius_screen = ball.shape.radius / SCALE_PX_TO_CM
-                pygame.draw.circle(screen, (0, 255, 0), (int(center_screen[0]), int(center_screen[1])),
-                                   int(radius_screen), 2)
+            self._draw_collision_shapes(screen, ball, robots, field)
 
-            # Robôs: polígonos
-            for robot in robots:
-                if robot.shape:
-                    verts = robot.shape.get_vertices()
-                    # Aplica rotação e depois translada
-                    verts_global = [robot.body.position + v.rotated(robot.body.angle) for v in verts]
-                    verts_screen = [virtual_to_screen(v) for v in verts_global]
-                    pygame.draw.polygon(screen, (0, 255, 0), verts_screen, 2)
-
-            # Campo: shapes estáticos (segmentos e círculos)
-            for shape in field.space.shapes:
-                if shape.body and shape.body.body_type == pymunk.Body.STATIC:
-                    if isinstance(shape, pymunk.Segment):
-                        p1 = virtual_to_screen(shape.a)
-                        p2 = virtual_to_screen(shape.b)
-                        pygame.draw.line(screen, (0, 255, 255), p1, p2, 2)
-                    elif isinstance(shape, pymunk.Circle):
-                        center_screen = virtual_to_screen(shape.body.position + shape.offset)
-                        radius_screen = shape.radius / SCALE_PX_TO_CM
-                        pygame.draw.circle(screen, (0, 255, 255), (int(center_screen[0]), int(center_screen[1])),
-                                           int(radius_screen), 2)
-
-            # Áreas de gol (RectHelper)
-            if hasattr(field, 'goal_area_ally'):
-                rect = field.goal_area_ally
-                corners = [(rect.x - rect.width/2, rect.y - rect.height/2),
-                           (rect.x + rect.width/2, rect.y - rect.height/2),
-                           (rect.x + rect.width/2, rect.y + rect.height/2),
-                           (rect.x - rect.width/2, rect.y + rect.height/2)]
-                corners_screen = [virtual_to_screen(c) for c in corners]
-                pygame.draw.polygon(screen, (0, 255, 0), corners_screen, 2)
-
-            if hasattr(field, 'goal_area_enemy'):
-                rect = field.goal_area_enemy
-                corners = [(rect.x - rect.width/2, rect.y - rect.height/2),
-                           (rect.x + rect.width/2, rect.y - rect.height/2),
-                           (rect.x + rect.width/2, rect.y + rect.height/2),
-                           (rect.x - rect.width/2, rect.y + rect.height/2)]
-                corners_screen = [virtual_to_screen(c) for c in corners]
-                pygame.draw.polygon(screen, (0, 255, 0), corners_screen, 2)
-
-        # --- Interface (placar, temporizador, botões, label) ---
-        blue_label = self.fonts["Timer_small"].render("Time A", True, (0, 0, 255))
-        red_label = self.fonts["Timer_small"].render("Time B", True, (255, 0, 0))
-        blue_score_surface = self.fonts["Timer"].render(str(self.score[0]), True, (0, 0, 255))
-        red_score_surface = self.fonts["Timer"].render(str(self.score[1]), True, (255, 0, 0))
-
-        blue_score_x = 60
-        red_score_x = WINDOWS_FIELD_WIDTH_PX - 60
-
-        screen.blit(blue_label, (blue_score_x - blue_label.get_width() // 2, 0))
-        screen.blit(blue_score_surface, (blue_score_x - blue_score_surface.get_width() // 2, 15))
-        screen.blit(red_label, (red_score_x - red_label.get_width() // 2, 0))
-        screen.blit(red_score_surface, (red_score_x - red_score_surface.get_width() // 2, 15))
-
-        # Temporizador
-        time_surface = self.fonts["Timer"].render(f"{minutes:02}:{seconds:02}", True, (255, 255, 255))
-        time_padding_x = 20
-        time_padding_y = 2
-        time_rect = time_surface.get_rect()
-        time_bg_width = time_rect.width + time_padding_x * 2
-        time_bg_height = time_rect.height + time_padding_y * 2
-        time_bg_rect = pygame.Rect(
-            WINDOWS_FIELD_WIDTH_PX // 2 - time_bg_width // 2,
-            5,
-            time_bg_width,
-            time_bg_height
-        )
-        pygame.draw.rect(screen, (0, 0, 0), time_bg_rect)
-        screen.blit(time_surface, (time_bg_rect.centerx - time_surface.get_width() // 2,
-                                   time_bg_rect.centery - time_surface.get_height() // 2))
-
-        # Botões
-        pygame.draw.rect(screen, (0, 255, 0), self.start_button)
-        pygame.draw.rect(screen, (255, 0, 0), self.reset_button)
-        screen.blit(self.fonts["Buttons"].render("Iniciar", True, (0, 0, 0)),
-                    self.fonts["Buttons"].render("Iniciar", True, (0, 0, 0)).get_rect(center=self.start_button.center))
-        screen.blit(self.fonts["Buttons"].render("Resetar", True, (0, 0, 0)),
-                    self.fonts["Buttons"].render("Resetar", True, (0, 0, 0)).get_rect(center=self.reset_button.center))
-
-        # Label de status
-        text = [
-            f" INFORMAÇÕES (FPS: {int(round(self.fps))}) ",
-            "DEBUG:",
-            "ARBITRO:",
-            f"PAUSADO: {'SIM' if self.is_game_paused else 'NÃO'}",
-            f"OBJ. COLISÃO: {'EXIBINDO' if self.draw_collision_objects else 'OCULTO'}",
-            f"RODANDO: {'SIM' if self.running else 'NÃO'}",
-        ]
-        max_width = max(self.fonts["Arial_small"].size(line)[0] for line in text) + 20
-        total_height = len(text) * 20 + 20
-        self.exibition_label.width = max_width
-        self.exibition_label.height = total_height
-        y = self.exibition_label.top + 10
-
-        pygame.draw.rect(screen, (0, 0, 0), self.exibition_label, width=1)
-
-        ok_color = (0, 200, 0)
-        no_color = (200, 0, 0)
-        default_color = (0, 0, 0)
-        keywords = {
-            "EXIBINDO": ok_color,
-            "SIM": ok_color,
-            "OCULTO": no_color,
-            "NÃO": no_color
-        }
-
-        for i, line in enumerate(text):
-            if line == "ARBITRO:":
-                line_y = y + i * 20
-                label_surf = self.fonts["Arial_small"].render(line, True, default_color)
-                screen.blit(label_surf, (self.exibition_label.left + 10, line_y))
-                message, message_color = self._arbitrator_status()
-                status_x = self.exibition_label.left + 10 + label_surf.get_width() + 5
-                status_surf = self.fonts["Arial_small"].render(message, True, message_color)
-                screen.blit(status_surf, (status_x, line_y))
-                continue
-
-            if line == "DEBUG:":
-                line_y = y + i * 20
-                label_surf = self.fonts["Arial_small"].render(line, True, default_color)
-                screen.blit(label_surf, (self.exibition_label.left + 10, line_y))
-                status_x = self.exibition_label.left + 10 + label_surf.get_width() + 5
-                for robot_id, label in ((0, "G"), (1, "A1"), (2, "A2")):
-                    status_color = ok_color if self.target_debug and robot_id in self.target_debug_ids else no_color
-                    status_surf = self.fonts["Arial_small"].render(label, True, status_color)
-                    screen.blit(status_surf, (status_x, line_y))
-                    status_x += status_surf.get_width() + 8
-                continue
-
-            parts = line.split(": ")
-            if len(parts) < 2:
-                line_surf = self.fonts["Arial_small"].render(line, True, default_color)
-                line_y = y + i * 20
-                screen.blit(line_surf, (self.exibition_label.left + 10, line_y))
-                continue
-
-            label_text = parts[0] + ":"
-            status_text = parts[1]
-            label_surf = self.fonts["Arial_small"].render(label_text, True, default_color)
-            status_color = keywords.get(status_text.upper(), default_color)
-            status_surf = self.fonts["Arial_small"].render(status_text, True, status_color)
-
-            label_x = self.exibition_label.left + 10
-            status_x = label_x + label_surf.get_width() + 5
-            line_y = y + i * 20
-
-            screen.blit(label_surf, (label_x, line_y))
-            screen.blit(status_surf, (status_x, line_y))
+        self._draw_scoreboard(screen, time_left)
+        self._draw_status(screen, match_state)
+        self._draw_robot_logs(screen, robots)

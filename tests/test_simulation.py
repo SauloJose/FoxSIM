@@ -2,6 +2,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
@@ -10,10 +11,12 @@ import pygame
 
 from simulator.simulation import Simulation
 from ui.interface_config import (
-    CONFIG_HEIGHT_PX,
-    SCOREBOARD_HEIGHT_PX,
-    WINDOWS_FIELD_HEIGHT_PX,
-    WINDOWS_FIELD_WIDTH_PX,
+    PHYSICS_DT,
+    SIMULATION_SPEED,
+    WINDOW_HEIGHT,
+    WINDOW_WIDTH,
+    screen_to_virtual,
+    virtual_to_screen,
 )
 
 
@@ -63,11 +66,63 @@ class SimulationTests(unittest.TestCase):
 
     def test_render_keeps_expected_window_size(self):
         self.simulation.render()
-        expected_size = (
-            WINDOWS_FIELD_WIDTH_PX,
-            WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX + CONFIG_HEIGHT_PX,
-        )
-        self.assertEqual(self.simulation.screen.get_size(), expected_size)
+        self.assertEqual(self.simulation.screen.get_size(), (WINDOW_WIDTH, WINDOW_HEIGHT))
+
+    def test_panel_fits_window(self):
+        interface = self.simulation.interface
+        window = self.simulation.screen.get_rect()
+        for box in (interface.start_button, interface.reset_button,
+                    interface.status_box, interface.robots_box, interface.help_box,
+                    interface.fullscreen_button):
+            self.assertTrue(window.contains(box))
+
+    def press_key(self, key):
+        self.simulation._handle_key(
+            pygame.event.Event(pygame.KEYDOWN, key=key, mod=0))
+
+    def test_fullscreen_toggle(self):
+        # O driver sem vídeo não tem tela cheia; confere os modos solicitados.
+        window = self.simulation.screen
+        with mock.patch.object(self.simulation, "_recreate_display"), \
+                mock.patch("pygame.display.set_mode", return_value=window) as set_mode:
+            self.press_key(pygame.K_F11)
+            self.assertTrue(self.simulation.fullscreen)
+            self.assertTrue(set_mode.call_args.args[1] & pygame.FULLSCREEN)
+
+            self.press_key(pygame.K_ESCAPE)
+            self.assertFalse(self.simulation.fullscreen)
+            self.assertEqual(len(set_mode.call_args.args), 1)
+
+    def test_fullscreen_failure_returns_to_window(self):
+        window = self.simulation.screen
+        with mock.patch.object(self.simulation, "_recreate_display"), \
+                mock.patch("pygame.display.set_mode",
+                           side_effect=[pygame.error("sem suporte"), window]):
+            self.press_key(pygame.K_F11)
+        self.assertFalse(self.simulation.fullscreen)
+        self.simulation.render()
+
+    def test_screen_conversion_round_trip(self):
+        point = (85.0, 65.0)
+        result = screen_to_virtual(virtual_to_screen(point))
+        self.assertAlmostEqual(result[0], point[0], delta=0.5)
+        self.assertAlmostEqual(result[1], point[1], delta=0.5)
+
+    def test_physics_steps_do_not_depend_on_fps(self):
+        def count_steps(fps):
+            self.simulation.time_accumulator = 0.0
+            steps = []
+            self.simulation._step = steps.append
+            try:
+                for _ in range(fps):
+                    self.simulation.update(1 / fps)
+            finally:
+                del self.simulation._step
+            return len(steps)
+
+        expected = SIMULATION_SPEED / PHYSICS_DT
+        for fps in (30, 60, 144):
+            self.assertAlmostEqual(count_steps(fps), expected, delta=1)
 
 
 if __name__ == "__main__":

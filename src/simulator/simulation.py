@@ -1,6 +1,6 @@
+import os
+
 import pygame
-import pygame_gui
-import numpy as np
 import pymunk
 
 from simulator.objects.team import Team, blue_team_positions, red_team_positions
@@ -25,16 +25,43 @@ class Simulation:
         self._create_state()
 
     def _create_window(self):
-        window_size = (
-            int(WINDOWS_FIELD_WIDTH_PX),
-            int(WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX + CONFIG_HEIGHT_PX),
-        )
-        self.screen = pygame.display.set_mode(window_size)
-        self.manager = pygame_gui.UIManager(
-            (WINDOWS_FIELD_WIDTH_PX + SIDEBAR_WIDTH_PX,
-             WINDOWS_FIELD_HEIGHT_PX + SCOREBOARD_HEIGHT_PX + CONFIG_HEIGHT_PX)
-        )
+        self.fullscreen = False
+        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
         self.clock = pygame.time.Clock()
+
+    def set_fullscreen(self, enabled):
+        """
+        Alterna entre janela e tela cheia. O pygame amplia a imagem mantendo a
+        proporção e já converte a posição do mouse.
+        """
+        size = (WINDOW_WIDTH, WINDOW_HEIGHT)
+        self._recreate_display()
+        if enabled:
+            # Interpolação suave. A variável só pode existir durante a chamada:
+            # ela também forçaria o modo ampliado (mais lento) na janela.
+            os.environ["PYGAME_FORCE_SCALE"] = "photo"
+            try:
+                self.screen = pygame.display.set_mode(
+                    size, pygame.FULLSCREEN | pygame.SCALED)
+            except pygame.error as error:
+                print(f"[Interface]: tela cheia indisponível ({error})")
+                enabled = False
+                self._recreate_display()
+            finally:
+                del os.environ["PYGAME_FORCE_SCALE"]
+        if not enabled:
+            self.screen = pygame.display.set_mode(size)
+        self.interface.screen = self.screen
+        self.fullscreen = enabled
+
+    def _recreate_display(self):
+        """
+        Fecha a janela atual. O SDL não troca entre a janela comum e o modo
+        ampliado por hardware sem recriá-la.
+        """
+        pygame.display.quit()
+        pygame.display.init()
+        self.interface.set_window_identity()
 
     def _create_world(self):
         self.space = pymunk.Space()
@@ -106,6 +133,7 @@ class Simulation:
         self.selected_robot = None
         self.running = True
         self.frame_count = 0
+        self.time_accumulator = 0.0
 
     def reset(self):
         """Restaura a partida ao estado inicial sem recriar a simulação."""
@@ -133,7 +161,11 @@ class Simulation:
                 self._release_selected_robot()
 
     def _handle_key(self, event):
-        if event.key == pygame.K_d:
+        if event.key == pygame.K_F11:
+            self.set_fullscreen(not self.fullscreen)
+        elif event.key == pygame.K_ESCAPE and self.fullscreen:
+            self.set_fullscreen(False)
+        elif event.key == pygame.K_d:
             self.target_debug = not self.target_debug
         elif event.key == pygame.K_c:
             self.draw_collision_objects = not self.draw_collision_objects
@@ -167,6 +199,10 @@ class Simulation:
     def _handle_mouse_down(self, event):
         x, y = pygame.mouse.get_pos()
         point = screen_to_virtual([x, y])
+
+        if self.interface.fullscreen_button.collidepoint(x, y):
+            self.set_fullscreen(not self.fullscreen)
+            return
 
         if self.is_game_paused:
             self._select_robot(point)
@@ -219,10 +255,27 @@ class Simulation:
             self.selected_robot = None
 
     def update(self, dt):
-        """Atualiza a inteligência, a física e as regras da partida."""
+        """
+        Avança o jogo em `dt` segundos reais.
+
+        A inteligência e a física rodam em passos fixos de PHYSICS_DT; o tempo
+        que sobra fica acumulado para o próximo quadro. Assim o ritmo da partida
+        não depende do FPS.
+        """
         if self.is_game_paused:
             return
 
+        self.time_accumulator += dt * SIMULATION_SPEED
+        steps = int(self.time_accumulator / PHYSICS_DT + 1e-9)
+        self.time_accumulator -= steps * PHYSICS_DT
+        for _ in range(min(steps, MAX_STEPS_PER_FRAME)):
+            self._step(PHYSICS_DT)
+
+        if self.game_started:
+            self.handle_arbitrator_decision(self.arbitrator.evaluate(dt))
+
+    def _step(self, dt):
+        """Executa um passo fixo: decisão dos robôs, motores e física."""
         if self.game_started and (
             not self.arbitrator.enabled
             or self.arbitrator.state == GameState.GAME_ON):
@@ -236,15 +289,11 @@ class Simulation:
                     bot, self.ball, self.red_team.robots, self.blue_team.robots, dt
                 )
 
-        fixed_dt = 1 / 60.0
         for bot in self.bots:
-            bot.apply_motor_forces(fixed_dt)
-        self.space.step(fixed_dt)
+            bot.apply_motor_forces(dt)
+        self.space.step(dt)
         self.ball.clamp_velocity()
         self.ball.apply_damping(dt)
-
-        if self.game_started:
-            self.handle_arbitrator_decision(self.arbitrator.evaluate(dt))
 
     def handle_arbitrator_decision(self, decision):
         """Ponto de extensão para decisões do árbitro e eventos da partida."""
@@ -281,8 +330,8 @@ class Simulation:
             field=self.field,
             robots=self.bots,
             target_debug_ids=self.target_debug_ids,
+            match_state=self.arbitrator.state.name if self.arbitrator.enabled else None,
         )
-        self.interface.draw_robot_logs(self.screen, self.blue_team, self.red_team)
         pygame.display.flip()
 
     def run(self):

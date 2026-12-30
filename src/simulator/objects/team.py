@@ -21,35 +21,21 @@ class Team:
         self.positions = positions
         self.space = space  # Armazena o espaço Pymunk para repassar aos robôs
 
-        print(f"[DEBUG]: Criando robôs do time {self.team_name}")
-
         # Escala da imagem original
         ORIGINAL_SCALE_PX_PER_CM = 3.6
-        TARGET_SCALE_PX_PER_CM = ORIGINAL_SCALE_PX_PER_CM
+        TARGET_SCALE_PX_PER_CM = ORIGINAL_SCALE_PX_PER_CM * UI_SCALE
 
         # Calcula tamanho da imagem final em pixels para nova escala
         final_size_px = int(ROBOT_SIZE_CM * TARGET_SCALE_PX_PER_CM)
         scale = (final_size_px, final_size_px)
 
-        # Imagens dos aliados com máxima qualidade
-        self.ATA1_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ATA1.png").convert_alpha(), scale)
-        self.ATA2_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ATA2.png").convert_alpha(), scale)
-        self.ATGK_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ATGK.png").convert_alpha(), scale)
-        self.ally_images = [self.ATGK_image, self.ATA1_image, self.ATA2_image]
-
-        # Imagens dos inimigos com máxima qualidade
-        self.ETA1_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ETA1.png").convert_alpha(), scale)
-        self.ETA2_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ETA2.png").convert_alpha(), scale)
-        self.ETGK_image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ETGK.png").convert_alpha(), scale)
-        self.enemies_images = [self.ETGK_image, self.ETA1_image, self.ETA2_image]
-
-        imagesRobot = self.ally_images if team_name == BLUE_TEAM else self.enemies_images
+        # Imagens do time na ordem goleiro, atacante 1, atacante 2
+        prefix = "A" if team_name == BLUE_TEAM else "E"
+        imagesRobot = [
+            pygame.transform.smoothscale(
+                pygame.image.load(ASSETS_DIR / f"{prefix}T{role}.png").convert_alpha(), scale)
+            for role in ("GK", "A1", "A2")
+        ]
 
         # Objetos individuais dos robôs que pertencem ao time
         self.goalkeeper = Robot(

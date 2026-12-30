@@ -40,7 +40,7 @@ class Ball:
         # Imagem (mantida para renderização)
         scale = (2 * BALL_RADIUS_CM / SCALE_PX_TO_CM, 2 * BALL_RADIUS_CM / SCALE_PX_TO_CM)
         self.image = pygame.transform.smoothscale(
-            pygame.image.load("src/assets/ball.png").convert_alpha(),
+            pygame.image.load(ASSETS_DIR / "ball.png").convert_alpha(),
             scale
         )
 
@@ -132,24 +132,18 @@ class Ball:
 
     def clamp_velocity(self):
         """Limita a velocidade linear ao máximo permitido."""
-        v = self.body.velocity
-        speed = np.linalg.norm(v)
+        velocity = self.body.velocity
+        speed = velocity.length
         if speed > self.max_velocity:
-            self.body.velocity = (v[0] / speed * self.max_velocity,
-                                  v[1] / speed * self.max_velocity)
+            self.body.velocity = velocity * (self.max_velocity / speed)
 
     def apply_damping(self, dt):
         """
         Aplica um amortecimento linear (atrito com o solo) de forma simples.
-        Pode ser chamado após cada step.
+        Deve ser chamado uma vez após cada passo de física.
         """
-        # Reduz a velocidade gradualmente
-        damping_factor = 0.9995  # ajustável
-        self.body.velocity = (self.body.velocity[0] * damping_factor,
-                              self.body.velocity[1] * damping_factor)
-        # Se muito lento, zera
-        if np.linalg.norm(self.body.velocity) < 0.001:
-            self.body.velocity = (0.0, 0.0)
+        velocity = self.body.velocity * 0.9995  # ajustável
+        self.body.velocity = velocity if velocity.length >= 0.001 else (0.0, 0.0)
 
     def reset_position(self):
         """Reseta a posição para o centro do campo e zera velocidades."""
@@ -171,6 +165,6 @@ class Ball:
 
     def draw(self, screen):
         """Desenha a bola na tela."""
-        pos_img = virtual_to_screen(self.position)
+        pos_img = virtual_to_screen(self.body.position)
         ball_rect = self.image.get_rect(center=(pos_img[0], pos_img[1]))
         screen.blit(self.image, ball_rect)
