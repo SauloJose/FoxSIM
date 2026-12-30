@@ -50,7 +50,7 @@ O Time A (azul) ataca para a direita; o Time B (vermelho), para a esquerda. Âng
 
 ## Estratégias
 
-Toda estratégia implementa a interface `Strategy`: recebe um `TeamInfo` na criação e comanda os robôs em `step(robots, opponents, ball, dt)`. As listas trazem só os robôs em campo. `create_strategy()` confere se a classe recebida segue a interface e cria o objeto. O simulador não conhece mais nada da estratégia, então ela pode usar qualquer técnica. Passo a passo: [README principal](../../../README.md#criando-uma-estratégia).
+Toda estratégia implementa a interface `Strategy`: recebe um `TeamInfo` na criação e comanda os robôs em `step(robots, opponents, ball, dt)`. As listas trazem só os robôs em campo; use `id_robot` (0, 1 ou 2) para saber qual é cada um. `create_strategy()` confere se a classe recebida segue a interface e cria o objeto. O simulador não conhece mais nada da estratégia, então ela pode usar qualquer técnica. Passo a passo: [README principal](../../../README.md#criando-uma-estratégia).
 
 ## Usando a `Simulation`
 

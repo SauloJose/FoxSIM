@@ -9,7 +9,9 @@ Robô de tração diferencial.
 | Membro | Descrição |
 |---|---|
 | `position`, `x`, `y`, `angle`, `velocity` | Estado real, lido do corpo físico |
-| `role`, `team`, `id_robot` | Papel, time e número (0 = goleiro, 1 e 2 = atacantes) |
+| `id_robot` | Número no time: 0 = goleiro, 1 e 2 = atacantes |
+| `role` | Papel: `goalkeeper`, `attacker1` ou `attacker2` |
+| `team` | Time: `BLUE` ou `RED` |
 | `target_position` | Último alvo, mostrado no debug |
 | `go_to_point(alvo, target_angle, dt, allow_reverse=False)` | Calcula as rodas até o alvo e **retorna** `(v_l, v_r)` |
 | `set_wheel_speeds(v_l, v_r, priority=False)` | Comanda as rodas |

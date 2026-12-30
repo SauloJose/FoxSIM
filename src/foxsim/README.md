@@ -13,7 +13,12 @@ from foxsim import Simulation, Strategy
 class MyTeam(Strategy):
     def step(self, robots, opponents, ball, dt):
         for robot in robots:
-            v_l, v_r = robot.go_to_point((ball.x, ball.y), None, dt)
+            if robot.id_robot == 0:    # Goleiro: fica no gol, na altura da bola
+                x = self.team.own_goal[0] + 6 * self.team.attack_sign
+                target = (x, max(50, min(80, ball.y)))
+            else:                      # Atacantes 1 e 2: vão à bola
+                target = (ball.x, ball.y)
+            v_l, v_r = robot.go_to_point(target, None, dt)
             robot.set_wheel_speeds(v_l, v_r)
 
 
@@ -24,6 +29,7 @@ if __name__ == "__main__":
 Execute `python main.py` e clique em **Iniciar**.
 
 - `step()` é chamado a cada passo com a bola em jogo. As posições são em centímetros.
+- `robot.id_robot` identifica cada robô: 0 é o goleiro; 1 e 2 são os atacantes. `robot.role` traz o papel: `goalkeeper`, `attacker1` ou `attacker2`.
 - `self.team` traz `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`.
 - Passe a classe, sem parênteses. `None` deixa o time parado.
 

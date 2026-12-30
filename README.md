@@ -50,7 +50,12 @@ from foxsim import Simulation, Strategy
 class MyTeam(Strategy):
     def step(self, robots, opponents, ball, dt):
         for robot in robots:
-            v_l, v_r = robot.go_to_point((ball.x, ball.y), None, dt)
+            if robot.id_robot == 0:    # Goleiro: fica no gol, na altura da bola
+                x = self.team.own_goal[0] + 6 * self.team.attack_sign
+                target = (x, max(50, min(80, ball.y)))
+            else:                      # Atacantes 1 e 2: vão à bola
+                target = (ball.x, ball.y)
+            v_l, v_r = robot.go_to_point(target, None, dt)
             robot.set_wheel_speeds(v_l, v_r)
 
 
@@ -152,11 +157,18 @@ from foxsim import Strategy
 class MyTeam(Strategy):
     def step(self, robots, opponents, ball, dt):
         for robot in robots:
-            v_l, v_r = robot.go_to_point((ball.x, ball.y), None, dt)
+            if robot.id_robot == 0:    # Goleiro: fica no gol, na altura da bola
+                x = self.team.own_goal[0] + 6 * self.team.attack_sign
+                target = (x, max(50, min(80, ball.y)))
+            else:                      # Atacantes 1 e 2: vão à bola
+                target = (ball.x, ball.y)
+            v_l, v_r = robot.go_to_point(target, None, dt)
             robot.set_wheel_speeds(v_l, v_r)
 ```
 
 Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`.
+
+O exemplo dá uma ordem diferente ao goleiro usando `id_robot`. Veja mais em [Comandando cada robô](#comandando-cada-robô).
 
 **2. Escolha a classe de cada time** em [`main.py`](main.py). Passe a classe, sem parênteses; o simulador cria o objeto:
 
@@ -182,6 +194,61 @@ A pasta [`intelligence`](intelligence/README.md) traz três times prontos: `Aggr
 **Código em outro projeto.** Com o pacote [instalado pelo pip](#só-usar-o-simulador), o seu script fica em qualquer pasta e só precisa de `from foxsim import Simulation, Strategy`.
 
 O [capítulo 7 da documentação](docs/FoxSIM-Documentacao.pdf) lista tudo o que a estratégia pode ler e comandar.
+
+### Comandando cada robô
+
+Cada robô se identifica por dois atributos:
+
+| Robô | `robot.id_robot` | `robot.role` |
+|---|---|---|
+| Goleiro | `0` | `"goalkeeper"` |
+| Atacante 1 | `1` | `"attacker1"` |
+| Atacante 2 | `2` | `"attacker2"` |
+
+Os números são os mesmos nos dois times: `robots` tem os seus robôs e `opponents`, os adversários. Um robô pode sair de campo, então identifique-o por `id_robot`, e não pela posição na lista (`robots[1]` nem sempre é o atacante 1).
+
+**A mesma velocidade para todos:** `for robot in robots: robot.set_wheel_speeds(20, 20)`.
+
+**Uma velocidade para cada um:**
+
+```python
+class FixedSpeeds(Strategy):
+    # Número do robô: (roda esquerda, roda direita), em cm/s
+    SPEEDS = {0: (0, 0), 1: (20, 20), 2: (15, -15)}
+
+    def step(self, robots, opponents, ball, dt):
+        for robot in robots:
+            robot.set_wheel_speeds(*self.SPEEDS[robot.id_robot])
+```
+
+**Um comportamento e uma informação para cada um.** Guarde os dados em dicionários com o `id_robot` como chave. Aqui, cada robô tem a sua função e um contador do tempo perto da bola:
+
+```python
+class RoleTeam(Strategy):
+    def __init__(self, team):
+        super().__init__(team)
+        self.behaviors = {0: self.keep, 1: self.attack, 2: self.support}
+        self.time_near_ball = {robot.id_robot: 0.0 for robot in team.robots}
+
+    def step(self, robots, opponents, ball, dt):
+        for robot in robots:
+            near = robot.distance_to(ball.x, ball.y) < 12
+            self.time_near_ball[robot.id_robot] += dt if near else 0.0
+
+            target = self.behaviors[robot.id_robot](robot, ball)
+            v_l, v_r = robot.go_to_point(target, None, dt, allow_reverse=True)
+            robot.set_wheel_speeds(v_l, v_r)
+
+    def keep(self, robot, ball):
+        x = self.team.own_goal[0] + 6 * self.team.attack_sign
+        return x, max(50, min(80, ball.y))
+
+    def attack(self, robot, ball):
+        return ball.x, ball.y
+
+    def support(self, robot, ball):
+        return max(30, min(140, ball.x - 30 * self.team.attack_sign)), 65
+```
 
 ## Configuração
 
