@@ -148,3 +148,6 @@ __pycache__/
 
 # Gerador da documentação (uso local)
 /docs/build_pdf.py
+
+# Resultados dos experimentos: dados sensíveis, só no computador local
+/experiments/results/

@@ -49,6 +49,22 @@ A cada passo com a bola em jogo:
 
 `possession_a` é o número de passos com posse de A dividido por `possession_steps`. Os passos sem dono não entram na conta. A medida diz quem tocou por último, não quem controla a bola.
 
+## Medições
+
+Precisam de duas bibliotecas a mais: `pip install -r experiments/requirements.txt`. Os CSV e as figuras (PNG e PDF, em inglês) ficam em `experiments/results/`. A pasta é ignorada pelo git: os resultados não são publicados.
+
+| Script | O que mede |
+|---|---|
+| [performance.py](performance.py) (E1) | Passos por segundo, fator de tempo real e pico de memória, em 10 processos, um de cada vez |
+| [determinism.py](determinism.py) (E2) | Maior diferença da posição final entre 30 processos com a mesma semente |
+
+- As duas jogam uma partida completa de `AggressiveTeam` contra `DefensiveTeam`, com o árbitro ligado e a semente 0.
+- **Fator de tempo real:** tempo simulado dividido pelo tempo de execução. A criação da simulação não entra na conta.
+- **Memória:** pico da memória residente do processo inteiro, com o Python e as bibliotecas.
+- **E2:** além da posição final, compara um SHA-256 do estado de todos os corpos em todos os passos.
+- `e1_machine.csv` e `e2_machine.csv` registram o processador, as versões e a carga do processador antes de medir. No E1, feche os outros programas: a carga reduz o desempenho medido.
+- `--plot-only` refaz as figuras a partir dos CSV.
+
 ## Estudos de trajetória
 
 Mantidos como referência, sem testes.
