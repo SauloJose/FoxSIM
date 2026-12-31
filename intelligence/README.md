@@ -34,13 +34,14 @@ A ordem importa: um ramo que retorna `RUNNING` impede os seguintes de rodar naqu
 
 ```text
 Goleiro                                Atacantes
-1. Travado? -> sai do travamento       1. Travado? -> sai do travamento
-2. Bola presa ao alcance? -> gira      2. É o principal?
-3. Chute vindo? -> vai ao ponto           2.1 Bola presa ao alcance? -> gira
-4. Bola lenta na área? -> afasta          2.2 Alinhado? -> conduz ao gol
-5. Fecha o ângulo sobre a linha           2.3 Posiciona-se atrás da bola
-                                       3. Time defendendo? -> cobre o gol
-                                       4. Apoia para o rebote
+1. Travado? -> sai do travamento       1. Dentro da própria área? -> sai dela
+2. Bola presa ao alcance? -> gira      2. Travado? -> sai do travamento
+3. Chute vindo? -> vai ao ponto        3. É o principal?
+4. Bola lenta na área? -> afasta          3.1 Bola presa ao alcance? -> gira
+5. Fecha o ângulo sobre a linha           3.2 Alinhado? -> conduz ao gol
+                                          3.3 Posiciona-se atrás da bola
+                                       4. Time defendendo? -> cobre o gol
+                                       5. Apoia para o rebote
 ```
 
 A1 e A2 usam a mesma árvore. O papel de principal é dinâmico: fica com quem chega primeiro à bola.
@@ -57,6 +58,7 @@ A1 e A2 usam a mesma árvore. O papel de principal é dinâmico: fica com quem c
 | `IsBallTrapped` | A bola está presa em um canto ou no fundo, ao meu alcance? |
 | `IsStuck` | Recebo comando mas não saio do lugar? |
 | `IsShotIncoming` | A bola vai cruzar a linha do goleiro na altura do gol? |
+| `IsInsideOwnArea` | O robô de linha invadiu a própria área? |
 | `IsBallClearable` | O goleiro pode sair para afastar a bola com segurança? |
 
 **Ações** (comandam as rodas):
@@ -69,6 +71,7 @@ A1 e A2 usam a mesma árvore. O papel de principal é dinâmico: fica com quem c
 | `SupportReboundNode` | Acompanha o ataque pelo lado oposto ao da bola |
 | `SpinClearanceNode` | Gira no lugar para rebater a bola |
 | `EscapeStuckNode` | Sai de um travamento |
+| `LeaveAreaNode` | Robô de linha: sai da própria área |
 | `GuardGoalNode` | Goleiro: fecha o ângulo sobre a linha |
 | `SaveShotNode` | Goleiro: vai ao ponto em que o chute vai cruzar |
 | `ClearBallNode` | Goleiro: empurra a bola para longe |
@@ -87,7 +90,8 @@ O primeiro nó de cada árvore, `UpdateBlackboard`, atualiza o quadro uma vez po
 | `attack_direction` | Direção em que a bola deve ser levada |
 | `clear_direction` | Direção das rebatidas por giro |
 | `ball_trapped` | Bola em um canto ou na linha de fundo |
-| `area_occupants` | Robôs do time dentro da própria área |
+| `outside_area(x, y)` | Ponto mais próximo em que um robô de linha cabe fora da própria área |
+| `route_around_area(robot, x, y)` | Próximo trecho até o ponto, contornando a própria área |
 | `support_side` | Lado do apoio: +1 acima do centro, −1 abaixo |
 | `intercepts` | Ponto de encontro previsto com a bola, por atacante |
 | `advance(x)` | Avanço em cm: −75 é o próprio fundo, +75 o adversário |
@@ -166,7 +170,7 @@ Dê estratégias diferentes aos dois times para compará-las. `BehaviorTreeTeam`
 - Não escreva em `robot.body.velocity`: isso anula a resposta às colisões.
 - Guarde estado em `self` apenas em nós usados por um único robô. O que é do time vai no `Blackboard`.
 - Teste com os gols invertidos: a estratégia precisa funcionar para os dois lados.
-- Um segundo defensor na própria área, com a bola nela, é pênalti; dois atacantes na área adversária é tiro de meta. Veja as [regras](../src/foxsim/simulator/rules/README.md).
+- Um segundo defensor na própria área, com a bola nela, é pênalti; dois atacantes na área adversária é tiro de meta. Por isso os robôs de linha não entram na própria área, que fica com o goleiro: nas suas ações, use `drive_outside_area()` em vez de `drive()`. Veja as [regras](../src/foxsim/simulator/rules/README.md).
 
 ## Depurando
 

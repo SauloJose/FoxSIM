@@ -36,8 +36,13 @@ WRONG_SIDE_PENALTY = 0.8     # Custo de estar à frente da bola (s)
 WALL_CARRY_MARGIN = 7.0       # Bola considerada colada na lateral (cm)
 CORNER_MARGIN = 14.0          # Extensão do canto a partir da linha de fundo (cm)
 END_LINE_MARGIN = 7.0         # Bola considerada colada na linha de fundo (cm)
-AREA_ADVANCE = -54.0          # Início da própria área, com a folga de meio robô (cm)
-AREA_HALF_HEIGHT = 41.0       # Meia altura da área, com a mesma folga (cm)
+# Própria área (regra 2.4): retângulo de 70 x 15 cm mais o arco à frente dele.
+AREA_FRONT = -60.0            # Avanço da linha da área (cm)
+AREA_HALF_HEIGHT = 35.0       # Meia altura da área (cm)
+ARC_ADVANCE = -67.5           # Avanço do centro do arco (cm)
+ARC_RADIUS = 12.5             # Raio do arco (cm)
+AREA_MARGIN = 7.5             # Meia diagonal do robô (5,7 cm) mais a folga de frenagem
+AREA_CORNER = (-46.0, 45.0)   # Ponto por onde se contorna a área: (avanço, |altura|)
 AIM_SWITCH_BONUS = 4.0       # Inércia para não trocar de canto a todo tick (cm)
 
 
@@ -80,7 +85,6 @@ class Blackboard:
         self.aim = (self.x_at(HALF_LENGTH + 4.0), CENTER_Y)
         self.intercepts = {}
         self.ball_trapped = False
-        self.area_occupants = set()
         self.attack_direction = (self.sign, 0.0)
         self.clear_direction = (self.sign, 0.0)
 
@@ -99,9 +103,60 @@ class Blackboard:
                 clamp(self.ball[1] + self.ball_velocity[1] * t,
                       Y_MIN + margin, Y_MAX - margin))
 
-    def in_own_area(self, x, y):
-        return (self.advance(x) < AREA_ADVANCE
-                and abs(y - CENTER_Y) < AREA_HALF_HEIGHT)
+    # --- Própria área -----------------------------------------------------
+    def area_distance(self, x, y):
+        """Distância de um ponto à própria área, com o arco (0 se estiver dentro)."""
+        advance, height = self.advance(x), abs(y - CENTER_Y)
+        rectangle = math.hypot(max(advance - AREA_FRONT, 0.0),
+                               max(height - AREA_HALF_HEIGHT, 0.0))
+        arc = math.hypot(advance - ARC_ADVANCE, height) - ARC_RADIUS
+        return max(min(rectangle, arc), 0.0)
+
+    def outside_area(self, x, y):
+        """
+        Ponto mais próximo em que um robô de linha cabe sem invadir a área: dois
+        defensores nela, com a bola, é pênalti (9.3), e o goleiro já está lá.
+        """
+        if self.area_distance(x, y) >= AREA_MARGIN:
+            return x, y
+        height = y - CENTER_Y
+        front = max(AREA_FRONT + AREA_MARGIN, ARC_ADVANCE + math.sqrt(
+            max((ARC_RADIUS + AREA_MARGIN) ** 2 - height ** 2, 0.0)))
+        side = AREA_HALF_HEIGHT + AREA_MARGIN
+        if front - self.advance(x) <= side - abs(height):
+            return self.x_at(front), y
+        return x, CENTER_Y + math.copysign(side, height)
+
+    def route_around_area(self, robot, x, y):
+        """Destino do próximo trecho até (x, y), sem cruzar a própria área."""
+        start = (robot.x, robot.y)
+        exit_point = self.outside_area(*start)
+        if math.dist(start, exit_point) > 1.0:
+            return exit_point
+        x, y = self.outside_area(x, y)
+        if self._path_is_clear(start, (x, y)):
+            return x, y
+        corners = [(self.x_at(AREA_CORNER[0]), CENTER_Y + side * AREA_CORNER[1])
+                   for side in (1.0, -1.0)]
+
+        def length(corner):
+            if self._path_is_clear(corner, (x, y)):
+                return math.dist(start, corner) + math.dist(corner, (x, y))
+            other = corners[1 - corners.index(corner)]
+            return (math.dist(start, corner) + math.dist(corner, other)
+                    + math.dist(other, (x, y)))
+
+        # Um canto já alcançado sai da escolha; senão, o robô pararia nele.
+        ahead = [c for c in corners if math.dist(start, c) > 3.0]
+        return min([c for c in ahead if self._path_is_clear(start, c)] or ahead,
+                   key=length)
+
+    def _path_is_clear(self, start, end):
+        steps = int(math.dist(start, end) / 3.0) + 1
+        return all(self.area_distance(
+            start[0] + (end[0] - start[0]) * i / steps,
+            start[1] + (end[1] - start[1]) * i / steps) > AREA_MARGIN - 1.5
+            for i in range(1, steps + 1))
 
     def shot_crossing(self, guard_advance, min_speed, horizon):
         """Altura em que a bola cruza a linha do goleiro, ou None se não ameaça."""
@@ -125,9 +180,6 @@ class Blackboard:
         self.ball = (ball.x, ball.y)
         velocity = ball.body.velocity
         self.ball_velocity = (velocity[0], velocity[1])
-        self.area_occupants = {
-            r.id_robot for r in team if self.in_own_area(r.x, r.y)
-        }
         self._assign_primary(team)
         self._read_phase(team, enemy_team)
         self._choose_aim(enemy_team)

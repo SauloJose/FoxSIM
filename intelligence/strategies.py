@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from .blackboard import Blackboard
 from .bt_actions import (
     ApproachBallNode, ClearBallNode, CoverDefenseNode, EscapeStuckNode,
-    GuardGoalNode, SaveShotNode, ShootNode, SpinClearanceNode,
+    GuardGoalNode, LeaveAreaNode, SaveShotNode, ShootNode, SpinClearanceNode,
     SupportReboundNode, UpdateBlackboard,
 )
 from .bt_conditions import (
-    IsAlignedToShoot, IsBallClearable, IsBallTrapped, IsPrimaryAttacker,
-    IsShotIncoming, IsStuck, IsTeamDefending,
+    IsAlignedToShoot, IsBallClearable, IsBallTrapped, IsInsideOwnArea,
+    IsPrimaryAttacker, IsShotIncoming, IsStuck, IsTeamDefending,
 )
 from .bt_core import Selector, Sequence
 from foxsim.config import (
@@ -116,6 +116,7 @@ class TeamStrategy:
 
     def create_attacker_tree(self, profile=PROFILES["balanced"]):
         return self._with_board(Selector([
+            Sequence([IsInsideOwnArea(self.board), LeaveAreaNode(self.board)]),
             self._recovery_branch(),
             self._primary_attacker_branch(profile),
             self._support_branch(profile),

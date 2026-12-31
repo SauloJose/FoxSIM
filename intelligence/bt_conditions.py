@@ -5,7 +5,7 @@ Condições: perguntas sobre o jogo. Devolvem um Status e não comandam o robô.
 """
 import math
 
-from .blackboard import CENTER_Y
+from .blackboard import AREA_MARGIN, CENTER_Y
 from .bt_core import Node, Status
 
 
@@ -134,3 +134,15 @@ class IsBallClearable(Node):
                 and self.board.advance(robot.x) < ball_advance - 2.0):
             return Status.SUCCESS
         return Status.FAILURE
+
+
+class IsInsideOwnArea(Node):
+    """SUCCESS quando um robô de linha invadiu a própria área."""
+    def __init__(self, board, tolerance=2.0):
+        self.board = board
+        self.tolerance = tolerance
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        distance = self.board.area_distance(robot.x, robot.y)
+        return (Status.SUCCESS if distance < AREA_MARGIN - self.tolerance
+                else Status.FAILURE)

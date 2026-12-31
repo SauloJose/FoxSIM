@@ -1,3 +1,4 @@
+import math
 import os
 import sys
 import unittest
@@ -62,6 +63,39 @@ class IntelligenceTests(unittest.TestCase):
             self.assertIn(strategy.board.primary_id, (1, 2))
             self.assertGreater(
                 strategy.board.attack_direction[0] * (goal_x - own_x), 0.0)
+
+    def test_field_players_go_around_their_own_area(self):
+        """Dois defensores na área com a bola é pênalti: só o goleiro entra."""
+        for goal_x, own_x in ((160.0, 10.0), (10.0, 160.0)):
+            board = TeamStrategy(
+                enemy_goal_pos=(goal_x, 65.0), ally_goal_x=own_x).board
+            robot = self.simulation.blue_team.robots[1]
+            home = (robot.x, robot.y)
+            for start, target in (
+                    ((-50.0, 50.0), (-50.0, -50.0)),   # De um lado ao outro
+                    ((-70.0, 50.0), (-70.0, -50.0)),   # Pela linha de fundo
+                    ((0.0, 0.0), (-65.0, 0.0)),        # Alvo dentro da área
+                    ((-62.0, 5.0), (0.0, 0.0))):       # Já começa dentro
+                with self.subTest(own_x=own_x, start=start, target=target):
+                    x, y = board.x_at(start[0]), 65.0 + start[1]
+                    goal = (board.x_at(target[0]), 65.0 + target[1])
+                    was_inside = board.area_distance(x, y) < 5.0
+                    for _ in range(400):
+                        robot.body.position = (x, y)
+                        robot.x, robot.y = x, y
+                        nx, ny = board.route_around_area(robot, *goal)
+                        step = math.dist((x, y), (nx, ny))
+                        if step < 0.01:
+                            break
+                        ratio = min(1.0, 1.0 / step)
+                        x, y = x + (nx - x) * ratio, y + (ny - y) * ratio
+                        inside = board.area_distance(x, y) < 5.0
+                        self.assertFalse(inside and not was_inside)
+                        was_inside = inside
+                    self.assertLess(
+                        math.dist((x, y), board.outside_area(*goal)), 1.5)
+            robot.body.position = home
+            robot.x, robot.y = home
 
     def test_classic_nodes_still_run(self):
         """Os nós fora das árvores atuais precisam continuar utilizáveis."""

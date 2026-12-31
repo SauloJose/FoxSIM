@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from .blackboard import (
-    AREA_ADVANCE, CENTER_X, CENTER_Y, GOAL_HALF_WIDTH, HALF_LENGTH,
+    CENTER_X, CENTER_Y, GOAL_HALF_WIDTH, HALF_LENGTH,
     clamp, clamp_to_field, point_segment_distance,
 )
 from .bt_core import Node, Status
@@ -65,6 +65,11 @@ def drive(robot, x, y, dt):
     """Conduz o robô ao ponto usando o sentido (frente ou ré) mais próximo."""
     v_l, v_r = robot.go_to_point((x, y), None, dt, allow_reverse=True)
     robot.set_wheel_speeds(v_l, v_r)
+
+
+def drive_outside_area(board, robot, x, y, dt):
+    """`drive()` para os robôs de linha: contorna a própria área em vez de entrar."""
+    drive(robot, *board.route_around_area(robot, x, y), dt)
 
 
 def avoid_robots(robot, x, y, others):
@@ -150,9 +155,10 @@ class ShootNode(Node):
         # Mirar além dela recoloca o ponto de contato atrás da bola.
         lateral = -dx * ay + dy * ax
         offset = self.lateral_gain * lateral
-        drive(robot,
-              robot.x + ax * self.lookahead - ay * offset,
-              robot.y + ay * self.lookahead + ax * offset, dt)
+        drive_outside_area(
+            self.board, robot,
+            robot.x + ax * self.lookahead - ay * offset,
+            robot.y + ay * self.lookahead + ax * offset, dt)
         return Status.RUNNING
 
 
@@ -184,13 +190,9 @@ class ApproachBallNode(Node):
                     break
         else:
             x, y = behind
-        if self.board.area_occupants - {robot.id_robot} and self.board.in_own_area(x, y):
-            # Dois defensores na própria área com a bola é pênalti (regra 9.3):
-            # espera na entrada, fora do arco, enquanto o goleiro resolve.
-            x = self.board.x_at(AREA_ADVANCE + 5.0)
         x, y = clamp_to_field(x, y)
         x, y = avoid_robots(robot, x, y, team + enemy_team)
-        drive(robot, x, y, dt)
+        drive_outside_area(self.board, robot, x, y, dt)
         return Status.RUNNING
 
 
@@ -205,10 +207,10 @@ class HoldPositionNode(Node):
         raise NotImplementedError
 
     def tick(self, robot, ball, team, enemy_team, dt):
-        x, y = clamp_to_field(*self.target(robot))
+        x, y = self.board.outside_area(*clamp_to_field(*self.target(robot)))
         if robot.distance_to(x, y) > self.ARRIVAL_DIST:
             x, y = avoid_robots(robot, x, y, team + enemy_team)
-            drive(robot, x, y, dt)
+            drive_outside_area(self.board, robot, x, y, dt)
         else:
             face(robot, math.atan2(ball.y - robot.y, ball.x - robot.x))
         return Status.RUNNING
@@ -319,3 +321,13 @@ def guard_goal_line(robot, line_x, y, dt):
         drive(robot, line_x, y, dt)
     else:
         face(robot, math.pi / 2.0)
+
+
+class LeaveAreaNode(Node):
+    """Robô de linha: sai da própria área pelo caminho mais curto."""
+    def __init__(self, board):
+        self.board = board
+
+    def tick(self, robot, ball, team, enemy_team, dt):
+        drive(robot, *self.board.outside_area(robot.x, robot.y), dt)
+        return Status.RUNNING
