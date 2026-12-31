@@ -18,7 +18,8 @@ run()
  ├─ handle_events()          teclado, mouse e janela
  ├─ update(dt)
  │   └─ _step(PHYSICS_DT)    repetido conforme o tempo acumulado
- │        ├─ step() da estratégia de cada time (só com a bola em jogo)
+ │        ├─ step() da estratégia de cada time (só com a bola em jogo),
+ │        │  ou position(), durante o posicionamento autônomo
  │        ├─ apply_motor_forces() em todos os robôs
  │        ├─ space.step(), limite e atrito da bola
  │        ├─ timer.advance()
@@ -54,9 +55,11 @@ O Time A (azul) ataca para a direita; o Time B (vermelho), para a esquerda. Âng
 
 Toda estratégia implementa a interface `Strategy`: recebe um `TeamInfo` na criação e comanda os robôs em `step(robots, opponents, ball, dt)`. As listas trazem só os robôs em campo; use `id_robot` (0, 1 ou 2) para saber qual é cada um. `create_strategy()` confere se a classe recebida segue a interface e cria o objeto. O simulador não conhece mais nada da estratégia, então ela pode usar qualquer técnica. Passo a passo: [README principal](../../../README.md#criando-uma-estratégia).
 
+`position(robots, opponents, ball, restart, dt)` é opcional e só é usado com o [posicionamento autônomo](rules/README.md#posicionamento-autônomo). `restart` é um `Restart`, com a marcação, o tempo restante e a referência de cada robô.
+
 ## Usando a `Simulation`
 
-A classe de cada time é passada na criação: `Simulation(blue_strategy=MyTeam, red_strategy=OtherTeam)`. Sem estratégia (`None`, o padrão), o time fica parado.
+A classe de cada time é passada na criação: `Simulation(blue_strategy=MyTeam, red_strategy=OtherTeam)`. Sem estratégia (`None`, o padrão), o time fica parado. `autonomous_positioning=True` ou `False` substitui `AUTONOMOUS_POSITIONING`, de `config.py`, nessa simulação.
 
 | Método ou atributo | Uso |
 |---|---|

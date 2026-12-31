@@ -2,6 +2,8 @@
 
 A estratégia dos times, feita com Behavior Trees. Fica fora do simulador, que a controla pela interface `Strategy`, implementada em [team.py](team.py). Veja o [README principal](../README.md#criando-uma-estratégia). Cada robô tem a sua árvore, executada a cada passo da simulação. Os três robôs de um time compartilham um `Blackboard`, a leitura tática do jogo.
 
+O **[guia técnico em PDF](FoxSIM-Inteligencia.pdf)** explica cada parte com figuras e fórmulas. Este README é a referência rápida.
+
 | Arquivo | Conteúdo |
 |---|---|
 | [team.py](team.py) | Times prontos: `AggressiveTeam`, `BalancedTeam` e `DefensiveTeam` |
@@ -45,6 +47,10 @@ Goleiro                                Atacantes
 ```
 
 A1 e A2 usam a mesma árvore. O papel de principal é dinâmico: fica com quem chega primeiro à bola.
+
+## Posicionamento nas marcações
+
+Com `AUTONOMOUS_POSITIONING`, `BehaviorTreeTeam.position()` leva cada robô à sua referência, contornando a bola. As árvores não rodam nesse momento. Os robôs não desviam uns dos outros: se dois se travarem, o time pode passar dos 8 s e receber um cartão. Para mudar isso, sobrescreva `position()` na sua classe.
 
 ## Nós disponíveis
 

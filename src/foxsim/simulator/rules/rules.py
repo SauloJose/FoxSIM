@@ -10,6 +10,7 @@ import random
 from enum import Enum, auto
 
 from foxsim.simulator.rules.placement import CENTER_X, CENTER_Y, HALF_LENGTH, SetPieces
+from foxsim.simulator.rules.positioning import Positioning
 from foxsim.config import (
     ALLOW_DRAW, BALL_RADIUS_CM, EXTRA_TIME_DURATION, INTERVAL_DURATION,
     RESTART_DELAY, ROBOT_SIZE_CM, SHOOTOUT_KICK_DURATION, TIMER_PARTY,
@@ -173,6 +174,9 @@ class Arbitrator:
         self.enabled = enabled
         self.rng = rng or random.Random()
         self.set_pieces = SetPieces(ball, ally_bots, enemy_bots)
+        # Times que se posicionam sozinhos; vazio: o árbitro coloca todos os robôs.
+        self.autonomous_teams = ()
+        self.positioning = None
         self.areas = {ally_bots: GoalArea(1.0), enemy_bots: GoalArea(-1.0)}
         self._clear_match()
 
@@ -190,6 +194,13 @@ class Arbitrator:
         self.shootout_kicks = [0, 0]
         self.restart_in = 0.0
         self._state_before_halt = None
+        # Registros do posicionamento autônomo; o índice 0 é o Time A.
+        self.yellow_cards = [0, 0]
+        self.positioning_times = [[], []]
+        self.ball_pushes = 0
+        if self.positioning is not None:
+            self.positioning.cancel()
+            self.positioning = None
         self.set_pieces.set_active()
         self._clear_play()
 
@@ -236,7 +247,7 @@ class Arbitrator:
         self.kickoff_team = self.first_kickoff
         self.phase = MatchPhase.FIRST_HALF
         if reposition:
-            self.set_pieces.kickoff(self.kickoff_team)
+            self.set_pieces.apply(self.set_pieces.kickoff(self.kickoff_team))
         else:
             self.set_pieces.place_ball(*ball)
         self._clear_play()
@@ -280,6 +291,9 @@ class Arbitrator:
         """Avalia um passo de `dt` segundos simulados e devolve a decisão tomada, ou None."""
         if not self.enabled:
             return None
+        if self.is_positioning:
+            self._update_positioning(dt)
+            return None
         if self.state == GameState.STOP:
             self.restart_in -= dt
             if self.restart_in <= self.timer.TOLERANCE:
@@ -299,7 +313,10 @@ class Arbitrator:
         return self.last_decision
 
     def apply_decision(self, decision):
-        """Reposiciona bola e robôs e deixa o jogo parado até o apito."""
+        """
+        Reposiciona bola e robôs e deixa o jogo parado até o apito. Com times que
+        se posicionam sozinhos, só a bola é colocada e o apito espera por eles.
+        """
         if decision == Decisions.FINISH:
             self.state = GameState.HALT
             self.timer.pause()
@@ -307,26 +324,56 @@ class Arbitrator:
                 robot.stop()
             return
 
-        delay = RESTART_DELAY
-        team = self.allies if decision.name.endswith("ALLY") else self.enemies
+        team = self.allies if "ALLY" in decision.name else self.enemies
         if decision in (Decisions.ALLY_GOAL, Decisions.ENEMY_GOAL):
             # A saída é de quem sofreu o gol.
-            self.set_pieces.kickoff(self._opponent(team))
-        elif decision == Decisions.PERIOD_END:
-            self.set_pieces.kickoff(self.kickoff_team)
-            delay = INTERVAL_DURATION
+            team = self._opponent(team)
+            kind, placement = "KICKOFF", self.set_pieces.kickoff(team)
         elif decision in (Decisions.PENALTY_ALLY, Decisions.PENALTY_ENEMY):
-            self.set_pieces.penalty(team)
+            kind, placement = "PENALTY", self.set_pieces.penalty(team)
         elif decision in (Decisions.FREE_KICK_ALLY, Decisions.FREE_KICK_ENEMY):
-            self.set_pieces.free_kick(team)
+            kind, placement = "FREE_KICK", self.set_pieces.free_kick(team)
         elif decision in (Decisions.GOALKICK_ALLY, Decisions.GOALKICK_ENEMY):
-            self.set_pieces.goal_kick(team)
+            kind, placement = "GOAL_KICK", self.set_pieces.goal_kick(team)
         elif decision == Decisions.FREE_BALL:
-            self.set_pieces.free_ball()
-        elif decision == Decisions.SHOOTOUT_KICK:
-            self.set_pieces.shootout_kick(self.kickoff_team)
+            team = None
+            kind, placement = "FREE_BALL", self.set_pieces.free_ball()
+        elif decision == Decisions.PERIOD_END:
+            # Início de período e disputa de pênaltis: sempre automáticos (None).
+            kind, placement = None, self.set_pieces.kickoff(self.kickoff_team)
+        else:
+            kind, placement = None, self.set_pieces.shootout_kick(self.kickoff_team)
+
+        if self.autonomous_teams and kind is not None:
+            self.stop()
+            self.positioning = Positioning(
+                self.set_pieces, placement, kind, team, self.autonomous_teams)
+            return
+        self.set_pieces.apply(placement)
         self._clear_play()
-        self.stop(delay)
+        self.stop(INTERVAL_DURATION if decision == Decisions.PERIOD_END else RESTART_DELAY)
+
+    # --- Posicionamento autônomo (4.1) --------------------------------------
+    @property
+    def is_positioning(self):
+        """Bola parada à espera dos times; falso durante uma pausa."""
+        return (self.enabled and self.state == GameState.STOP
+                and self.positioning is not None)
+
+    def _update_positioning(self, dt):
+        """Espera os times que se posicionam sozinhos e reinicia o jogo."""
+        positioning = self.positioning
+        if not positioning.update(dt):
+            return
+        late, ball_moved = positioning.finish()
+        for team in late:
+            self.yellow_cards[self._index(team)] += 1
+        for team, seconds in positioning.times().items():
+            self.positioning_times[self._index(team)].append(seconds)
+        self.ball_pushes += ball_moved
+        self.positioning = None
+        self._clear_play()
+        self.game_on()
 
     # --- Gol (8.1) --------------------------------------------------------
     def _scoring_team(self):

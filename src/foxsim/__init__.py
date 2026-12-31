@@ -7,7 +7,7 @@ Crie uma classe Strategy e passe-a a Simulation, uma para cada time.
 """
 from .config import VERSION
 from .simulator.simulation import Simulation
-from .simulator.strategy import Strategy, TeamInfo
+from .simulator.strategy import Restart, Strategy, TeamInfo
 
 __version__ = str(VERSION)
-__all__ = ["Simulation", "Strategy", "TeamInfo"]
+__all__ = ["Restart", "Simulation", "Strategy", "TeamInfo"]

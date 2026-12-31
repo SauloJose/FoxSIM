@@ -27,7 +27,13 @@ class Roles(Strategy):
                 target = (self.team.own_goal[0] + 6 * self.team.attack_sign, ball.y)
             robot.set_wheel_speeds(*robot.go_to_point(target, None, dt))
 
-simulation = Simulation(Roles, Roles, seed=int(sys.argv[2]))
+    def position(self, robots, opponents, ball, restart, dt):
+        for robot in robots:
+            robot.set_wheel_speeds(*robot.go_to_point(
+                restart.references[robot.id_robot], None, dt, allow_reverse=True))
+
+simulation = Simulation(Roles, Roles, seed=int(sys.argv[2]),
+                        autonomous_positioning=sys.argv[3] == "1")
 simulation.game_started = True
 simulation.arbitrator.start_match()
 steps = 0
@@ -35,17 +41,18 @@ while simulation.game_started:
     simulation._step(PHYSICS_DT)
     steps += 1
 bodies = [simulation.ball.body] + [robot.body for robot in simulation.bots]
-print("STATE", steps, simulation.arbitrator.score, [
+referee = simulation.arbitrator
+print("STATE", steps, referee.score, referee.yellow_cards, referee.positioning_times, [
     (*body.position, body.angle, *body.velocity, body.angular_velocity) for body in bodies])
 """
 
 
-def start_match(seed, hash_seed, ui_scale):
+def start_match(seed, hash_seed, ui_scale, autonomous="0"):
     # Ordem de hash e janela diferentes: nenhuma das duas pode influir.
     environment = dict(os.environ, SDL_VIDEODRIVER="dummy",
                        PYTHONHASHSEED=hash_seed, FOXSIM_UI_SCALE=ui_scale)
     return subprocess.Popen(
-        [sys.executable, "-c", MATCH, SRC, str(seed)], env=environment,
+        [sys.executable, "-c", MATCH, SRC, str(seed), autonomous], env=environment,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
@@ -64,6 +71,13 @@ class ReproducibilityTests(unittest.TestCase):
             start_match(1, "1", "1.0")))
         self.assertEqual(a, b)
         self.assertNotEqual(a, other)
+
+    def test_autonomous_positioning_is_reproducible_too(self):
+        a, b, automatic = map(final_state, (
+            start_match(0, "1", "1.0", "1"), start_match(0, "2", "2.0", "1"),
+            start_match(0, "1", "1.0", "0")))
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, automatic)      # A opção foi mesmo usada
 
     def test_seed_reaches_the_referee(self):
         def kickoffs(seed):

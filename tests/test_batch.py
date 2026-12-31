@@ -49,6 +49,19 @@ class BatchTests(unittest.TestCase):
             self.assertGreater(float(row.pop("wall_s")), 0.0)
         self.assertEqual(first, second)
 
+    def test_autonomous_positioning_fills_cards_and_times(self):
+        teams = [batch.load_strategy(f"intelligence.team:{name}Team")
+                 for name in ("Balanced", "Defensive")]
+        with mock.patch.object(rules, "TIMER_PARTY", 40.0):
+            off = batch.run_match(*teams, seed=0)
+            on = batch.run_match(*teams, seed=0, autonomous_positioning=True)
+        self.assertEqual(set(on) | {"match", "strategy_a", "strategy_b"}, set(batch.COLUMNS))
+        self.assertEqual((off["autonomous_positioning"], off["yellow_cards_a"],
+                          off["positioning_s_a"]), (0, 0, ""))
+        self.assertEqual(on["autonomous_positioning"], 1)
+        for team in "ab":
+            self.assertTrue(0.0 < on[f"positioning_s_{team}"] <= 8.0)
+
     def test_unknown_strategy_is_reported(self):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             batch.main(["--a", "intelligence.team:Nothing"])

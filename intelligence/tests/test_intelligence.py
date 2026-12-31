@@ -12,6 +12,9 @@ from intelligence import classic_nodes
 from intelligence.classic_nodes import IsClosestToBall
 from intelligence.bt_core import Status
 from intelligence.strategies import StrategyManager, TeamStrategy
+from intelligence.team import AggressiveTeam
+from foxsim.config import PHYSICS_DT, POSITIONING_TOLERANCE
+from foxsim.simulator.rules.rules import Decisions
 from foxsim.simulator.simulation import Simulation
 
 
@@ -121,6 +124,25 @@ class IntelligenceTests(unittest.TestCase):
     def test_unknown_profile_is_rejected(self):
         with self.assertRaises(ValueError):
             StrategyManager(profile="inexistente")
+
+    def test_position_reaches_the_references_without_touching_the_ball(self):
+        simulation = Simulation(AggressiveTeam, None, seed=0, autonomous_positioning=True)
+        self.addCleanup(simulation.shutdown)
+        referee, robots = simulation.arbitrator, simulation.blue_team.robots
+        simulation.game_started = True
+        referee.start_match()
+        # O cobrador sai do outro lado da bola, no caminho direto até a referência.
+        for robot, spot in zip(robots, ((30, 65), (140, 65), (70, 110))):
+            robot.set_position(*spot)
+        referee.reason = "teste"
+        simulation.handle_arbitrator_decision(Decisions.FREE_KICK_ALLY)
+        spots = referee.positioning.placement.spots
+        while referee.positioning is not None:
+            simulation._step(PHYSICS_DT)
+        for robot in robots:
+            self.assertLessEqual(robot.distance_to(*spots[robot][:2]), POSITIONING_TOLERANCE)
+        self.assertEqual(referee.yellow_cards, [0, 0])
+        self.assertEqual(referee.ball_pushes, 0)
 
 
 if __name__ == "__main__":

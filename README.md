@@ -9,6 +9,7 @@ O **FoxSIM** é um simulador 2D de futebol de robôs (3 contra 3, inspirado na c
 - **Física com Pymunk:** robôs diferenciais movidos por força e torque, com colisões entre robôs, bola e paredes.
 - **Estratégia externa:** cada time é comandado por uma classe sua, fora do simulador, escolhida no `main.py`.
 - **Árbitro automático:** segue o regulamento IEEE VSSS 2023, com faltas, pênaltis, tiro de meta, bola livre, dois tempos e desempate.
+- **Posicionamento autônomo (opcional):** nas marcações, os robôs vão sozinhos às suas posições, em até 8 s.
 - **Ritmo independente do FPS:** inteligência e física rodam em passos fixos.
 - **Interface adaptável:** a janela se ajusta ao monitor e pode ir para tela cheia.
 - **Debug visual:** alvos, orientação, velocidades e formas de colisão.
@@ -88,7 +89,7 @@ python main.py
 | **Ctrl+4** | Seleciona ou limpa todos no debug |
 | **C** | Mostra os objetos de colisão |
 
-Quando o árbitro marca algo, uma faixa mostra a decisão e o motivo, e o jogo recomeça sozinho após 2 s. **Iniciar** durante a partida começa outra do zero.
+Quando o árbitro marca algo, uma faixa mostra a decisão e o motivo, e o jogo recomeça sozinho após 2 s. Com o [posicionamento autônomo](#posicionando-os-robôs-nas-marcações), a faixa mostra também o tempo restante e quais times estão prontos. **Iniciar** durante a partida começa outra do zero.
 
 ### Com o jogo pausado
 
@@ -137,6 +138,7 @@ A **[documentação oficial em PDF](docs/FoxSIM-Documentacao.pdf)** explica o pr
 |---|---|
 | Criar e usar a minha estratégia | [Criando uma estratégia](#criando-uma-estratégia) |
 | Mexer na estratégia que acompanha o projeto | [Inteligência](intelligence/README.md) |
+| Entender a matemática da estratégia | [Guia técnico em PDF](intelligence/FoxSIM-Inteligencia.pdf) |
 | Entender o ciclo da simulação | [Simulador](src/foxsim/simulator/README.md) |
 | Conhecer as regras aplicadas | [Árbitro](src/foxsim/simulator/rules/README.md) |
 | Mexer no robô, na bola ou no campo | [Objetos](src/foxsim/simulator/objects/README.md) |
@@ -251,6 +253,37 @@ class RoleTeam(Strategy):
         return max(30, min(140, ball.x - 30 * self.team.attack_sign)), 65
 ```
 
+### Posicionando os robôs nas marcações
+
+Por padrão, o árbitro coloca os robôs no lugar a cada marcação. Com `AUTONOMOUS_POSITIONING = True` em [`config.py`](src/foxsim/config.py), ou `Simulation(..., autonomous_positioning=True)`, ele coloca só a bola e chama `position()` da sua estratégia, no lugar de `step()`, até o jogo recomeçar. O método é opcional:
+
+```python
+class WalkingTeam(MyTeam):
+    def position(self, robots, opponents, ball, restart, dt):
+        for robot in robots:
+            target = restart.references[robot.id_robot]
+            v_l, v_r = robot.go_to_point(target, None, dt, allow_reverse=True)
+            robot.set_wheel_speeds(v_l, v_r)
+```
+
+`restart` descreve a marcação:
+
+| Campo | Conteúdo |
+|---|---|
+| `kind` | `"KICKOFF"`, `"PENALTY"`, `"FREE_KICK"`, `"GOAL_KICK"` ou `"FREE_BALL"` |
+| `is_ours` | `True` se o seu time é o beneficiado; na bola livre, `False` para os dois |
+| `quadrant` | Só na bola livre: 1 a 4, em sentido anti-horário a partir do alto à direita |
+| `time_left` | Segundos simulados que restam |
+| `references` | `id_robot` → `(x, y)` em que o robô deve parar |
+
+- O jogo recomeça quando todos os robôs dos dois times estão parados a até 4 cm da referência. O limite é de 8 s simulados.
+- O time que passa do limite recebe um cartão amarelo, e o árbitro coloca os robôs dele.
+- Um time sem `position()` é colocado pelo árbitro, sem cartão. Estratégias antigas funcionam sem mudança.
+- O exemplo anda em linha reta: ele não desvia da bola nem de outros robôs. Se a bola for empurrada, ela volta à marca. A classe `BehaviorTreeTeam`, em [`intelligence/team.py`](intelligence/team.py), contorna a bola.
+- O início de cada período e a disputa de pênaltis são sempre automáticos.
+
+As regras completas e o que fica de fora estão no [README do árbitro](src/foxsim/simulator/rules/README.md#posicionamento-autônomo).
+
 ## Configuração
 
 Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais usados:
@@ -259,6 +292,9 @@ Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais 
 |---|---|---|
 | `TIMER_PARTY` | Duração de cada um dos dois tempos (s simulados) | 300 |
 | `ALLOW_DRAW` | Aceita empate; `False` leva a prorrogação e pênaltis | `True` |
+| `AUTONOMOUS_POSITIONING` | Os times levam os próprios robôs às posições das marcações | `False` |
+| `POSITIONING_TIME` | Limite para se posicionar (s simulados) | 8 |
+| `POSITIONING_TOLERANCE` | Distância aceita até a referência (cm) | 4 |
 | `SIMULATION_SPEED` | Ritmo de exibição (1.0 = tempo real); não muda a duração simulada | 1.67 |
 | `ROBOT_MAX_SPEED` | Velocidade máxima do robô (cm/s) | 35 |
 | `FPS` | Limite de quadros por segundo | 100 |
@@ -277,11 +313,69 @@ FOXSIM_UI_SCALE=1.3 python main.py
 
 ## Testes
 
+Os testes usam o `unittest`, que já vem com o Python, e não abrem janela. Execute-os na raiz do projeto, com o ambiente virtual ativo. São dois conjuntos:
+
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v                 # Simulador
+python -m unittest discover -s intelligence/tests -v    # Estratégia que acompanha o projeto
 ```
 
-Os testes não abrem janela. Os da estratégia que acompanha o projeto rodam à parte: `python -m unittest discover -s intelligence/tests`.
+Para rodar só uma parte:
+
+```bash
+python -m unittest discover -s tests -p test_positioning.py -v    # Um arquivo
+python -m unittest discover -s tests -k kickoff -v                # Testes com "kickoff" no nome
+```
+
+| Arquivo em `tests/` | O que verifica |
+|---|---|
+| `test_arbitrator.py` | Cada regra, com casos marcados e legais; tempo, desempate, reposicionamento e saída após o gol |
+| `test_positioning.py` | Posicionamento autônomo: prazo, cartão, colocação automática, bola empurrada e pausa |
+| `test_simulation.py` | Passos fixos, atalhos, tela cheia, painel e conversão de coordenadas |
+| `test_time.py` | Tempo simulado, reinícios e pausa |
+| `test_reproducibility.py` | Mesma semente, mesmo resultado em processos separados |
+| `test_batch.py` | Partidas em lote, contagem de faltas e posse |
+| `test_strategy.py` | Classe de cada time, validação e dados entregues pela interface |
+
+O conjunto da estratégia fica em `intelligence/tests/test_intelligence.py` e verifica as árvores, os papéis, o contorno da própria área e o posicionamento nas marcações.
+
+**Lendo o resultado.** A última linha é `OK` se tudo passou. `FAIL` indica um resultado diferente do esperado, e `ERROR`, uma exceção; nos dois casos, o nome do teste e a linha aparecem acima. Mensagens do pygame no terminal são normais.
+
+**Escrevendo um teste.** Crie `tests/test_meu_caso.py`; o nome precisa começar com `test_`:
+
+```python
+import os
+import sys
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")      # Sem janela
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+from foxsim import Simulation
+from foxsim.config import PHYSICS_DT
+
+
+class MyTests(unittest.TestCase):
+    def test_robot_reaches_the_target(self):
+        simulation = Simulation(seed=0)
+        self.addCleanup(simulation.shutdown)
+        simulation.set_arbitrator_enabled(False)
+        robot = simulation.blue_team.robots[1]
+        robot.set_position(50, 20)
+        for _ in range(240):                           # 4 s simulados
+            robot.set_wheel_speeds(*robot.go_to_point((90, 20), None, PHYSICS_DT))
+            simulation._step(PHYSICS_DT)
+        self.assertLess(robot.distance_to(90, 20), 1.0)
+```
+
+Desempenho e reprodutibilidade em partidas completas são medições, e não testes: veja [Experimentos](experiments/README.md#medições).
+
+## Limitações
+
+- A percepção é perfeita: sem ruído nem atraso de câmera.
+- O ângulo final de `go_to_point()` ainda não tem efeito, então a orientação dos robôs não é exigida no posicionamento autônomo.
+- O posicionamento autônomo usa posições de referência fixas, não prevê expulsão e, nos times que acompanham o projeto, não desvia de outros robôs. Robôs que se travam no caminho podem levar o time ao limite de 8 s.
 
 ## Próximos passos
 

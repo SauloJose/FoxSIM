@@ -16,6 +16,7 @@ python experiments/batch.py --a intelligence.team:AggressiveTeam --b intelligenc
 | `--matches` | Número de partidas | 10 |
 | `--seed` | Semente da primeira; as seguintes somam 1 | 0 |
 | `--swap-sides` | Joga cada semente duas vezes, com A à esquerda e depois à direita. Exige número par | desligado |
+| `--autonomous-positioning` | Liga o [posicionamento autônomo](../src/foxsim/simulator/rules/README.md#posicionamento-autônomo) | valor de `config.py` |
 | `--output` | Arquivo CSV | `experiments/results/batch.csv` |
 
 > **As sementes não geram amostras independentes.** O único sorteio do simulador é a primeira saída, e as estratégias da pasta `intelligence` não sorteiam nada. Para um par de estratégias, só existem quatro partidas diferentes: duas saídas × dois lados. Repetir mais sementes repete as mesmas partidas, e uma média ou um teste estatístico sobre elas não teria sentido. Para obter variação, é preciso definir uma fonte de aleatoriedade, como ruído de percepção ou nas posições iniciais.
@@ -37,6 +38,10 @@ Os sufixos `_a` e `_b` indicam a **estratégia**, em qualquer lado do campo.
 | `play_steps` | Passos com a bola em jogo |
 | `steps`, `simulated_s` | Passos totais, com reinícios e intervalo, e o tempo simulado equivalente |
 | `wall_s` | Tempo de execução da partida, sem a criação da simulação |
+| `autonomous_positioning` | 1 se algum time se posicionou sozinho |
+| `yellow_cards_*` | Cartões por passar dos 8 s |
+| `positioning_s_*` | Média de segundos até o time ficar pronto; conta 8 s quando passou do limite. Vazia sem posicionamento autônomo |
+| `ball_pushes` | Marcações em que a bola foi empurrada e voltou à marca |
 
 ### Como a posse é medida
 
@@ -63,6 +68,7 @@ Precisam de duas bibliotecas a mais: `pip install -r experiments/requirements.tx
 - **Memória:** pico da memória residente do processo inteiro, com o Python e as bibliotecas.
 - **E2:** além da posição final, compara um SHA-256 do estado de todos os corpos em todos os passos.
 - `e1_machine.csv` e `e2_machine.csv` registram o processador, as versões e a carga do processador antes de medir. No E1, feche os outros programas: a carga reduz o desempenho medido.
+- `--autonomous-positioning` mede com o posicionamento autônomo; os arquivos ganham o sufixo `_autonomous`.
 - `--plot-only` refaz as figuras a partir dos CSV.
 
 ## Estudos de trajetória

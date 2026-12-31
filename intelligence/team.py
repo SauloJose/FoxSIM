@@ -8,7 +8,10 @@ pode ser passada à simulação, em main.py:
 """
 from foxsim.simulator.strategy import Strategy
 
+from .bt_actions import avoid_robots, drive
 from .strategies import StrategyManager, TeamStrategy
+
+ARRIVAL_DIST = 1.0      # Distância da referência em que o robô para (cm)
 
 
 class BehaviorTreeTeam(Strategy):
@@ -32,6 +35,15 @@ class BehaviorTreeTeam(Strategy):
     def step(self, robots, opponents, ball, dt):
         for robot in robots:
             self.trees[robot.id_robot].tick(robot, ball, robots, opponents, dt)
+
+    def position(self, robots, opponents, ball, restart, dt):
+        """Leva cada robô à sua referência, contornando a bola."""
+        for robot in robots:
+            x, y = restart.references[robot.id_robot]
+            if robot.distance_to(x, y) <= ARRIVAL_DIST:
+                robot.set_wheel_speeds(0.0, 0.0)
+            else:
+                drive(robot, *avoid_robots(robot, x, y, [ball]), dt)
 
 
 class AggressiveTeam(BehaviorTreeTeam):

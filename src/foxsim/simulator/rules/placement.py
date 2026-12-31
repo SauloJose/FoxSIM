@@ -7,8 +7,12 @@ do regulamento IEEE VSSS.
 As posições são dadas como (u, v), em cm a partir do centro do campo e do ponto
 de vista de um time: u cresce na direção do gol adversário (-75 é a própria
 linha de gol) e v é o deslocamento lateral.
+
+Cada cobrança só calcula as posições e devolve um `Placement`; `apply()` é quem
+move a bola e os robôs.
 """
 import math
+from dataclasses import dataclass, field
 
 from foxsim.config import ROBOT_SIZE_CM, fieldC, fieldEx1, fieldEx3
 
@@ -26,8 +30,18 @@ GOAL_LINE_U = HALF_LENGTH - HALF_ROBOT   # Goleiro com um lado na linha do gol
 MIN_ROBOT_GAP = 12.0           # Evita sobrepor robôs ao reposicionar
 
 
+@dataclass
+class Placement:
+    """Onde ficam a bola e os robôs em um reinício."""
+    ball: tuple
+    # Robô -> (x, y, ângulo). Ângulo None: o robô fica onde está, parado.
+    spots: dict = field(default_factory=dict)
+    active: tuple = ()           # Só estes ficam em campo; vazio: não muda nada
+    quadrant: int | None = None  # Bola livre: 1 a 4, anti-horário a partir de x e y altos
+
+
 class SetPieces:
-    """Executa os reposicionamentos ordenados pelo árbitro."""
+    """Calcula e executa os reposicionamentos ordenados pelo árbitro."""
 
     def __init__(self, ball, allies, enemies):
         self.ball = ball
@@ -47,11 +61,26 @@ class SetPieces:
         sign = self.sign(team)
         return CENTER_X + sign * u, CENTER_Y + sign * v
 
-    def place(self, team, index, u, v, heading=0.0):
-        """Coloca um robô; heading 0 aponta para o gol adversário."""
-        robot = team.robots[index]
-        robot.set_position(*self.to_field(team, u, v))
-        robot.angle = math.radians(heading) + (0.0 if team is self.allies else math.pi)
+    def spot(self, team, u, v, heading=0.0):
+        """Posição e ângulo no campo; heading 0 aponta para o gol adversário."""
+        return (*self.to_field(team, u, v),
+                math.radians(heading) + (0.0 if team is self.allies else math.pi))
+
+    def apply(self, placement, robots=None):
+        """Coloca a bola e os robôs. Com `robots`, move só esses robôs."""
+        if robots is None:
+            if placement.active:
+                self.set_active(*placement.active)
+            self.place_ball(*placement.ball)
+            robots = placement.spots
+        for robot in robots:
+            x, y, angle = placement.spots[robot]
+            if angle is None and (robot.x, robot.y) == (x, y):
+                robot.stop()
+                continue
+            robot.set_position(x, y)
+            if angle is not None:
+                robot.angle = angle
 
     def place_ball(self, x, y):
         self.ball.position = (x, y)
@@ -70,54 +99,61 @@ class SetPieces:
     # --- Cobranças --------------------------------------------------------
     def kickoff(self, team):
         """Regra 7: só quem tem a posse pode ficar no círculo central."""
-        self.allies.reset_positions()
-        self.enemies.reset_positions()
-        self.place_ball(CENTER_X, CENTER_Y)
-        self.place(team, 1, -KICKER_GAP, 0.0)
+        spots = {robot: (robot.initial_x, robot.initial_y, robot.initial_theta)
+                 for robot in self.allies.robots + self.enemies.robots}
+        spots[team.robots[1]] = self.spot(team, -KICKER_GAP, 0.0)
+        return Placement((CENTER_X, CENTER_Y), spots)
 
     def free_kick(self, team):
         """Regra 12: defensores na linha da área, um em cada quadrante."""
-        defending = self.opponent(team)
-        self.place_ball(*self.to_field(team, MARK_U, 0.0))
-        self.place(team, 0, -GOAL_LINE_U, 0.0, 90.0)
-        self.place(team, 1, MARK_U - KICKER_GAP, 0.0)
-        self.place(team, 2, -5.0, MARK_V)
-        self.place(defending, 0, -GOAL_LINE_U, 0.0, 90.0)
+        opponent = self.opponent(team)
+        kicking, defending = team.robots, opponent.robots
         line = -(AREA_LINE_U - HALF_ROBOT)
-        self.place(defending, 1, line, 22.0)
-        self.place(defending, 2, line, -22.0)
+        return Placement(self.to_field(team, MARK_U, 0.0), {
+            kicking[0]: self.spot(team, -GOAL_LINE_U, 0.0, 90.0),
+            kicking[1]: self.spot(team, MARK_U - KICKER_GAP, 0.0),
+            kicking[2]: self.spot(team, -5.0, MARK_V),
+            defending[0]: self.spot(opponent, -GOAL_LINE_U, 0.0, 90.0),
+            defending[1]: self.spot(opponent, line, 22.0),
+            defending[2]: self.spot(opponent, line, -22.0),
+        })
 
     def penalty(self, team):
         """Regra 13: goleiro na linha do gol e os demais na outra metade."""
-        defending = self.opponent(team)
-        self.place_ball(*self.to_field(team, MARK_U, 0.0))
-        self.place(team, 0, -GOAL_LINE_U, 0.0, 90.0)
-        self.place(team, 1, MARK_U - KICKER_GAP, 0.0)
-        self.place(team, 2, -5.0, MARK_V)
-        self.place(defending, 0, -GOAL_LINE_U, 0.0, 90.0)
-        # A outra metade, vista pelo time que defende, tem u positivo.
-        self.place(defending, 1, 5.0, -22.0)
-        self.place(defending, 2, 5.0, MARK_V)
+        opponent = self.opponent(team)
+        kicking, defending = team.robots, opponent.robots
+        return Placement(self.to_field(team, MARK_U, 0.0), {
+            kicking[0]: self.spot(team, -GOAL_LINE_U, 0.0, 90.0),
+            kicking[1]: self.spot(team, MARK_U - KICKER_GAP, 0.0),
+            kicking[2]: self.spot(team, -5.0, MARK_V),
+            defending[0]: self.spot(opponent, -GOAL_LINE_U, 0.0, 90.0),
+            # A outra metade, vista pelo time que defende, tem u positivo.
+            defending[1]: self.spot(opponent, 5.0, -22.0),
+            defending[2]: self.spot(opponent, 5.0, MARK_V),
+        })
 
     def shootout_kick(self, team):
         """Regra 8.2: apenas o cobrador e o goleiro adversário em campo."""
-        defending = self.opponent(team)
-        self.set_active(team.robots[1], defending.robots[0])
-        self.place_ball(*self.to_field(team, MARK_U, 0.0))
-        self.place(team, 1, MARK_U - KICKER_GAP, 0.0)
-        self.place(defending, 0, -GOAL_LINE_U, 0.0, 90.0)
+        opponent = self.opponent(team)
+        kicker, goalkeeper = team.robots[1], opponent.robots[0]
+        return Placement(self.to_field(team, MARK_U, 0.0), {
+            kicker: self.spot(team, MARK_U - KICKER_GAP, 0.0),
+            goalkeeper: self.spot(opponent, -GOAL_LINE_U, 0.0, 90.0),
+        }, active=(kicker, goalkeeper))
 
     def goal_kick(self, team):
         """Regra 14: só o goleiro na área; adversários junto ao meio-campo."""
         opponent = self.opponent(team)
-        self.place_ball(*self.to_field(team, -AREA_LINE_U, 0.0))
-        self.place(team, 0, -GOAL_LINE_U, 0.0)
-        self.place(team, 1, -45.0, MARK_V)
-        self.place(team, 2, -45.0, -MARK_V)
-        self.place(opponent, 0, -GOAL_LINE_U, 0.0, 90.0)
-        # Um único adversário no campo de ataque, encostado na linha central.
-        self.place(opponent, 1, HALF_ROBOT, 30.0)
-        self.place(opponent, 2, -HALF_ROBOT, -30.0)
+        kicking, waiting = team.robots, opponent.robots
+        return Placement(self.to_field(team, -AREA_LINE_U, 0.0), {
+            kicking[0]: self.spot(team, -GOAL_LINE_U, 0.0),
+            kicking[1]: self.spot(team, -45.0, MARK_V),
+            kicking[2]: self.spot(team, -45.0, -MARK_V),
+            waiting[0]: self.spot(opponent, -GOAL_LINE_U, 0.0, 90.0),
+            # Um único adversário no campo de ataque, encostado na linha central.
+            waiting[1]: self.spot(opponent, HALF_ROBOT, 30.0),
+            waiting[2]: self.spot(opponent, -HALF_ROBOT, -30.0),
+        })
 
     def free_ball(self):
         """
@@ -127,7 +163,9 @@ class SetPieces:
         side_u = 1.0 if self.ball.x >= CENTER_X else -1.0
         side_v = 1.0 if self.ball.y >= CENTER_Y else -1.0
         mark = (CENTER_X + side_u * MARK_U, CENTER_Y + side_v * MARK_V)
-        self.place_ball(*mark)
+        # Quem não for movido abaixo fica onde está.
+        spots = {robot: (robot.x, robot.y, None)
+                 for robot in self.allies.robots + self.enemies.robots}
 
         others = []
         for team in (self.allies, self.enemies):
@@ -136,31 +174,29 @@ class SetPieces:
             mark_u, mark_v = sign * side_u * MARK_U, sign * side_v * MARK_V
             line = sorted((1, 2), key=lambda i: (
                 team.robots[i].distance_to(*mark), i))
-            self.place(team, line[0], mark_u - FREE_BALL_GAP, mark_v)
-            others.append((team, line[1], mark_v))
+            spots[team.robots[line[0]]] = self.spot(team, mark_u - FREE_BALL_GAP, mark_v)
+            others.append((team, team.robots[line[1]], mark_v))
             goalkeeper = team.robots[0]
             own_u = sign * (goalkeeper.x - CENTER_X)
             if own_u > -AREA_LINE_U or goalkeeper.distance_to(*mark) < FREE_BALL_GAP:
-                self.place(team, 0, -GOAL_LINE_U, 0.0, 90.0)
+                spots[goalkeeper] = self.spot(team, -GOAL_LINE_U, 0.0, 90.0)
 
-        for team, index, mark_v in others:
-            robot = team.robots[index]
+        for team, robot, mark_v in others:
             in_quadrant = ((robot.x - CENTER_X) * side_u >= 0.0
                            and (robot.y - CENTER_Y) * side_v >= 0.0)
             if in_quadrant or robot.distance_to(*mark) < FREE_BALL_GAP:
-                self._place_at_free_spot(team, index, -30.0, -math.copysign(35.0, mark_v))
-            else:
-                robot.stop()
+                spots[robot] = self._free_spot(
+                    team, robot, spots, -30.0, -math.copysign(35.0, mark_v))
+        quadrant = {(1.0, 1.0): 1, (-1.0, 1.0): 2, (-1.0, -1.0): 3, (1.0, -1.0): 4}
+        return Placement(mark, spots, quadrant=quadrant[side_u, side_v])
 
-    def _place_at_free_spot(self, team, index, u, v):
-        """Coloca o robô em (u, v) ou no ponto livre mais próximo, no sentido do gol."""
-        robot = team.robots[index]
-        others = [r for r in self.allies.robots + self.enemies.robots if r is not robot]
+    def _free_spot(self, team, robot, spots, u, v):
+        """(u, v) ou o ponto livre mais próximo, considerando os lugares já definidos."""
+        others = [spot for other, spot in spots.items() if other is not robot]
         for shift_v in (0.0, 15.0, -15.0):
             for shift_u in (0.0, -15.0, 15.0):
-                spot = (u + shift_u, v + shift_v)
-                x, y = self.to_field(team, *spot)
-                if all(other.distance_to(x, y) >= MIN_ROBOT_GAP for other in others):
-                    self.place(team, index, *spot)
-                    return
-        self.place(team, index, u, v)
+                spot = self.spot(team, u + shift_u, v + shift_v)
+                if all(math.hypot(x - spot[0], y - spot[1]) >= MIN_ROBOT_GAP
+                       for x, y, _ in others):
+                    return spot
+        return self.spot(team, u, v)

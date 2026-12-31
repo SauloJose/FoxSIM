@@ -17,12 +17,15 @@ from foxsim.config import *
 class Simulation:
     """Controla o ciclo de vida, entrada, atualização e renderização do jogo."""
 
-    def __init__(self, blue_strategy=None, red_strategy=None, seed=None):
+    def __init__(self, blue_strategy=None, red_strategy=None, seed=None,
+                 autonomous_positioning=None):
         """
         blue_strategy, red_strategy: a classe Strategy de cada time, ou None para
         deixá-lo parado.
         seed: semente do sorteio do árbitro. Com a mesma semente e as mesmas
         estratégias, a partida se repete passo a passo. None sorteia uma nova.
+        autonomous_positioning: liga ou desliga o posicionamento autônomo nas
+        marcações. None usa AUTONOMOUS_POSITIONING, de config.py.
         """
         self.rng = random.Random(seed)
         pygame.init()
@@ -30,6 +33,13 @@ class Simulation:
         self._create_world()
         self._create_objects()
         self._create_strategies(blue_strategy, red_strategy)
+        if autonomous_positioning is None:
+            autonomous_positioning = AUTONOMOUS_POSITIONING
+        if autonomous_positioning:
+            self.arbitrator.autonomous_teams = tuple(
+                team for team, strategy in ((self.blue_team, self.blue_strategy),
+                                            (self.red_team, self.red_strategy))
+                if strategy is not None and strategy.positions_itself)
         self._create_state()
 
     def _create_window(self):
@@ -292,6 +302,9 @@ class Simulation:
             if self.red_strategy is not None:
                 self.red_strategy.step(red, blue, self.ball, dt)
 
+        elif self.game_started and self.arbitrator.is_positioning:
+            self._position_teams(dt)
+
         for bot in self.bots:
             bot.apply_motor_forces(dt)
         self.space.step(dt)
@@ -301,6 +314,18 @@ class Simulation:
         self.timer.advance(dt)
         if self.game_started:
             self.handle_arbitrator_decision(self.arbitrator.evaluate(dt))
+
+    def _position_teams(self, dt):
+        """Bola parada: chama position() dos times que se posicionam sozinhos."""
+        positioning = self.arbitrator.positioning
+        for team, rival, strategy in (
+                (self.blue_team, self.red_team, self.blue_strategy),
+                (self.red_team, self.blue_team, self.red_strategy)):
+            if team in positioning.autonomous_teams:
+                strategy.position(
+                    [bot for bot in team.robots if bot.active],
+                    [bot for bot in rival.robots if bot.active],
+                    self.ball, positioning.restart_for(team), dt)
 
     def handle_arbitrator_decision(self, decision):
         """Ponto de extensão para decisões do árbitro e eventos da partida."""

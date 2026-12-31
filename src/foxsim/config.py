@@ -15,7 +15,7 @@ import numpy as np
 import pygame
 
 #VERSÃO ATUAL DO CÓDIGO
-VERSION = 1.5
+VERSION = 1.6
 
 # Pasta das imagens (independe do diretório em que o programa é executado)
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
@@ -177,6 +177,15 @@ ALLOW_DRAW = True              # False: empate leva a prorrogação e pênaltis
 # Pausas encurtadas na simulação (na regra: 8 s para posicionar e 8 min de intervalo)
 RESTART_DELAY = 2.0
 INTERVAL_DURATION = 5.0
+
+# Posicionamento autônomo (regra 4.1). False: o árbitro coloca os robôs no lugar.
+# True: nas marcações, cada time leva os seus com Strategy.position().
+AUTONOMOUS_POSITIONING = False
+POSITIONING_TIME = 8.0            # Limite para se posicionar (s simulados)
+POSITIONING_TOLERANCE = 4.0       # Distância aceita até a referência (cm)
+POSITIONING_STILL_SPEED = 1.0     # Abaixo disto o robô está parado (cm/s)
+POSITIONING_STILL_SPIN = 0.2      # O mesmo para o giro (rad/s)
+POSITIONING_BALL_TOLERANCE = 0.5  # Acima disto a bola foi empurrada (cm)
 
 
 # ------------------------------------------------------------

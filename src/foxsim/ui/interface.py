@@ -193,11 +193,31 @@ class Interface:
         message, _ = self._arbitrator_status()
         text = f"{message} - {arbitrator.reason}" if arbitrator.reason else message
         center = (WINDOWS_FIELD_WIDTH_PX // 2, SCOREBOARD_HEIGHT_PX + ui(35))
-        width, height = self.fonts["Buttons"].size(text)
-        box = pygame.Rect(0, 0, width + ui(20), height + ui(8))
-        box.center = center
+        lines = [text]
+        if arbitrator.positioning is not None:
+            lines.append(self._positioning_status(arbitrator))
+        sizes = [self.fonts["Buttons"].size(line) for line in lines]
+        height = sizes[0][1]
+        box = pygame.Rect(0, 0, max(width for width, _ in sizes) + ui(20),
+                          height * len(lines) + ui(8))
+        box.midtop = (center[0], center[1] - (height + ui(8)) // 2)
         pygame.draw.rect(screen, (255, 235, 150), box, border_radius=ui(4))
-        self._text(screen, "Buttons", text, TEXT_COLOR, center=center)
+        for row, line in enumerate(lines):
+            self._text(screen, "Buttons", line, TEXT_COLOR,
+                       center=(center[0], center[1] + row * height))
+
+    @staticmethod
+    def _positioning_status(arbitrator):
+        """Tempo restante do posicionamento e a situação de cada time."""
+        positioning = arbitrator.positioning
+
+        def status(team):
+            if team not in positioning.autonomous_teams:
+                return "automático"
+            return "pronto" if positioning.is_ready(team) else "a caminho"
+        return (f"{int(np.ceil(positioning.time_left))} s  |  "
+                f"Time A: {status(arbitrator.allies)}  |  "
+                f"Time B: {status(arbitrator.enemies)}")
 
     def _draw_target_debug(self, screen, robots, target_debug_ids):
         """Desenha target, velocidades e curva desejada dos robôs selecionados."""

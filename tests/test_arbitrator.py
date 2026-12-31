@@ -103,13 +103,16 @@ class GoalTests(ArbitratorTestCase):
         self.assertEqual(self.simulation.interface.score, [1, 0])
 
     def test_conceding_team_gets_kickoff(self):
-        self.ball.position = (5.0, 65.0)
-        self.simulation.handle_arbitrator_decision(self.arbitrator.evaluate(DT))
-        self.assertEqual(self.arbitrator.score, [0, 1])
-        self.assertEqual(self.arbitrator.state, GameState.STOP)
-        self.assertLess(self.blue[1].distance_to(85.0, 65.0), 20.0)
-        for robot in self.red:
-            self.assertGreater(robot.distance_to(85.0, 65.0), 25.0)
+        for ball_x, score, conceded, scored in (
+                (5.0, [0, 1], self.blue, self.red), (165.0, [1, 1], self.red, self.blue)):
+            self.ball.position = (ball_x, 65.0)
+            self.simulation.handle_arbitrator_decision(self.arbitrator.evaluate(DT))
+            self.assertEqual(self.arbitrator.score, score)
+            self.assertEqual(self.arbitrator.state, GameState.STOP)
+            self.assertLess(conceded[1].distance_to(85.0, 65.0), 20.0)
+            for robot in scored:
+                self.assertGreater(robot.distance_to(85.0, 65.0), 25.0)
+            self.arbitrator.game_on()
 
 
 class FoulTests(ArbitratorTestCase):

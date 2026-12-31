@@ -6,6 +6,7 @@
 |---|---|
 | [rules.py](rules.py) | Estados, detecção das regras, tempo e desempate |
 | [placement.py](placement.py) | Posição da bola e dos robôs em cada reinício |
+| [positioning.py](positioning.py) | Posicionamento autônomo: espera, limite de 8 s e colocação automática |
 
 ## O que é marcado
 
@@ -27,13 +28,42 @@ Detalhes que mudam a marcação:
 - Sem disputa, o pênalti por dois defensores espera a bola sair da área. Se o ataque marcar, vale o gol.
 - Goleiro é o robô há mais tempo na própria área (3.2.3), não necessariamente o de papel `GOALKEEPER`.
 
-Em `Decisions`, o sufixo `ALLY` ou `ENEMY` indica o time **beneficiado**.
+Em `Decisions`, `ALLY` ou `ENEMY` no nome indica o time **beneficiado**.
 
 ## Andamento da partida
 
 Dois períodos de 5 minutos, com a primeira saída sorteada e a segunda do outro time (6 e 7). Com `ALLOW_DRAW = False`, o empate leva a prorrogação de 3 minutos, três pênaltis por time, cobranças alternadas até a quinta e gol de ouro (8.2).
 
 Após cada decisão o jogo fica em `STOP` por `RESTART_DELAY` segundos e recomeça sozinho. Os tempos ficam em [config.py](../../config.py) e são contados em tempo simulado, como o cronômetro.
+
+## Posicionamento autônomo
+
+Desligado por padrão. Com `AUTONOMOUS_POSITIONING = True`, os times que implementam `Strategy.position()` levam os próprios robôs às posições de `placement.py` (4.1):
+
+1. O árbitro coloca a bola na marca. Os robôs ficam onde estão.
+2. A cada passo, `position()` é chamado no lugar de `step()`. O cronômetro da partida fica parado, e uma pausa congela também os 8 s.
+3. Um time está pronto quando todos os seus robôs em campo estão parados a até `POSITIONING_TOLERANCE` (4 cm) da referência. Com os dois prontos, o jogo recomeça.
+4. Aos 8 s simulados (`POSITIONING_TIME`), o time que falta recebe um cartão amarelo e só os robôs dele são colocados.
+5. A bola volta à marca se tiver sido empurrada, e isso é registrado.
+
+Um time sem `position()`, ou sem estratégia, é colocado pelo árbitro assim que o lugar de cada robô está livre, e não recebe cartão. Se nenhum time tiver `position()`, vale a pausa de sempre. O início de cada período e a disputa de pênaltis são sempre automáticos.
+
+Se um robô estiver sobre a marca, a bola não colide com ninguém até ele sair.
+
+O árbitro guarda, por time e até a próxima partida: `yellow_cards`, `positioning_times` (segundos de cada marcação) e `ball_pushes`.
+
+### Diferenças para o regulamento
+
+| Regra | No simulador |
+|---|---|
+| 4.1: dá cartão a qualquer time fora de posição em 8 s | Um time sem `position()` não recebe cartão |
+| 4.1: o juiz não deve punir um robô que está claramente terminando de se posicionar | O limite é rígido |
+| 4.1: depois do cartão, o posicionamento é manual | O árbitro coloca os robôs |
+| 4.1: a reincidência leva ao cartão vermelho | Os amarelos são só contados; não há expulsão |
+| 7, 12: quem ataca escolhe posições livres | Cada robô tem uma referência fixa |
+| 10: a saída falsa é punida | A bola empurrada só volta à marca |
+| 13, 14: o goleiro encosta na linha do gol; um adversário toca a linha central no tiro de meta | A tolerância de 4 cm, sem exigir o ângulo, não garante esses contatos |
+| 15: na bola livre, uma pessoa não pode reposicionar os robôs | O time atrasado é colocado pelo árbitro |
 
 ## Interpretações
 
@@ -43,12 +73,13 @@ O regulamento deixa alguns critérios ao juiz. Os valores adotados são constant
 - **Impasse:** a bola não sai de um raio de 6 cm.
 - **Bloqueio do goleiro:** as regras 9.1, 9.2 e 14 pedem punições diferentes. O árbitro usa tiro de meta quando há empurrão e não marca bloqueio parado.
 
-Pausas são menores que as oficiais: 2 s para reposicionar (até 8 s na regra) e 5 s de intervalo (8 min).
+Pausas são menores que as oficiais: sem o posicionamento autônomo, 2 s para reposicionar (até 8 s na regra) e 5 s de intervalo (8 min).
 
 ## Fora do escopo
 
-- **Não acontecem na simulação:** saída falsa, tombamento e posicionamento manual.
-- **Dependem de pessoas:** cartões, substituições, tempo técnico, desafios e W.O.
+- **Não acontecem na simulação:** tombamento e posicionamento manual.
+- **Não detectada:** saída falsa.
+- **Dependem de pessoas:** cartões por conduta, substituições, tempo técnico, desafios e W.O.
 - **Não detectada:** bola retida por jogador de linha. Se ela ficar parada, vira impasse.
 - **Opcional na regra:** a troca de lado no 2º tempo não é feita.
 

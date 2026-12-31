@@ -35,14 +35,17 @@ COLUMNS = [
     "fouls_a", "fouls_b", "penalties_a", "penalties_b", "free_kicks_a", "free_kicks_b",
     "goal_kicks_a", "goal_kicks_b", "impasses", "possession_a", "possession_b",
     "possession_steps", "play_steps", "steps", "simulated_s", "wall_s",
+    "autonomous_positioning", "yellow_cards_a", "yellow_cards_b",
+    "positioning_s_a", "positioning_s_b", "ball_pushes",
 ]
 
 
 class Match(Simulation):
     """Partida que conta passos, faltas e posse. O índice 0 é o time azul."""
 
-    def __init__(self, blue, red, seed):
-        super().__init__(blue_strategy=blue, red_strategy=red, seed=seed)
+    def __init__(self, blue, red, seed, autonomous_positioning=None):
+        super().__init__(blue_strategy=blue, red_strategy=red, seed=seed,
+                         autonomous_positioning=autonomous_positioning)
         self.steps = 0
         self.play_steps = 0
         self.fouls = {kind: [0, 0] for kind in ("penalties", "free_kicks", "goal_kicks")}
@@ -117,10 +120,10 @@ def schedule(matches, seed, swap_sides):
     return [(seed + index // 2, index % 2 == 1) for index in range(matches)]
 
 
-def run_match(strategy_a, strategy_b, seed, swapped=False):
+def run_match(strategy_a, strategy_b, seed, swapped=False, autonomous_positioning=None):
     """Joga uma partida e devolve as medidas, por estratégia e não por cor."""
     blue, red = (strategy_b, strategy_a) if swapped else (strategy_a, strategy_b)
-    match = Match(blue, red, seed)
+    match = Match(blue, red, seed, autonomous_positioning)
     try:
         start = time.perf_counter()
         match.play()
@@ -135,12 +138,17 @@ def run_match(strategy_a, strategy_b, seed, swapped=False):
         "impasses": match.impasses, "possession_steps": owned,
         "play_steps": match.play_steps, "steps": match.steps,
         "simulated_s": round(match.steps * PHYSICS_DT, 3), "wall_s": round(wall, 3),
+        "autonomous_positioning": int(bool(match.arbitrator.autonomous_teams)),
+        "ball_pushes": match.arbitrator.ball_pushes,
     }
     for name, index in (("a", a), ("b", b)):
         row[f"goals_{name}"] = match.arbitrator.score[index]
         row[f"fouls_{name}"] = sum(count[index] for count in match.fouls.values())
         row[f"possession_{name}"] = (
             round(match.possession[index] / owned, 4) if owned else "")
+        times = match.arbitrator.positioning_times[index]
+        row[f"yellow_cards_{name}"] = match.arbitrator.yellow_cards[index]
+        row[f"positioning_s_{name}"] = round(sum(times) / len(times), 3) if times else ""
         for kind, count in match.fouls.items():
             row[f"{kind}_{name}"] = count[index]
     return row
@@ -155,6 +163,8 @@ def main(arguments=None):
     parser.add_argument("--seed", type=int, default=0, help="semente da primeira partida")
     parser.add_argument("--swap-sides", action="store_true",
                         help="joga cada semente duas vezes, trocando os lados")
+    parser.add_argument("--autonomous-positioning", action="store_true", default=None,
+                        help="os times levam os próprios robôs às posições das marcações")
     parser.add_argument("--output", type=Path, default=ROOT / "experiments" / "results" / "batch.csv")
     options = parser.parse_args(arguments)
     # Permite estratégias da pasta em que o comando é executado.
@@ -170,7 +180,8 @@ def main(arguments=None):
         writer = csv.DictWriter(file, COLUMNS)
         writer.writeheader()
         for number, (seed, swapped) in enumerate(matches, 1):
-            row = run_match(strategy_a, strategy_b, seed, swapped)
+            row = run_match(strategy_a, strategy_b, seed, swapped,
+                            options.autonomous_positioning)
             row.update(match=number, strategy_a=options.a, strategy_b=options.b)
             writer.writerow(row)
             file.flush()

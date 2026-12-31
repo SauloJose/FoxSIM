@@ -20,7 +20,7 @@ import measure
 BODIES = ("Ball", "Left 0", "Left 1", "Left 2", "Right 0", "Right 1", "Right 2")
 
 
-def worker(seed):
+def worker(seed, autonomous):
     from batch import Match, load_strategy
 
     class Recorded(Match):
@@ -36,7 +36,7 @@ def worker(seed):
                     "<6d", *body.position, body.angle, *body.velocity, body.angular_velocity))
 
     match = Recorded(load_strategy("intelligence.team:AggressiveTeam"),
-                     load_strategy("intelligence.team:DefensiveTeam"), seed)
+                     load_strategy("intelligence.team:DefensiveTeam"), seed, autonomous)
     match.play()
     result = {"seed": seed, "steps": match.steps, "goals_left": match.arbitrator.score[0],
               "goals_right": match.arbitrator.score[1], "sha256": match.digest.hexdigest()}
@@ -54,7 +54,7 @@ def differences(rows):
          for a, b in combinations(rows, 2)), default=0.0)} for name in BODIES]
 
 
-def plot(rows, summary):
+def plot(rows, summary, suffix=""):
     figure, (field, bars) = measure.new_figure(
         2, 7.2, 3.0, gridspec_kw={"width_ratios": (1.35, 1)})
     # Campo de 150 x 130 cm; as coordenadas do simulador começam em x = 10.
@@ -91,7 +91,7 @@ def plot(rows, summary):
     bars.grid(axis="x", color=measure.GRID, linewidth=0.8)
     for axis in (field, bars):
         axis.tick_params(length=0)
-    measure.save_figure(figure, "e2_determinism")
+    measure.save_figure(figure, f"e2_determinism{suffix}")
 
 
 def main():
@@ -101,30 +101,34 @@ def main():
     parser.add_argument("--parallel", type=int, default=5, help="processos simultâneos")
     parser.add_argument("--plot-only", action="store_true",
                         help="refaz a figura a partir dos CSV, sem medir de novo")
+    parser.add_argument("--autonomous-positioning", action="store_true",
+                        help="liga o posicionamento autônomo; os arquivos ganham _autonomous")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.worker:
-        print(json.dumps(worker(options.seed)))
+        print(json.dumps(worker(options.seed, options.autonomous_positioning)))
         return
+    suffix = "_autonomous" if options.autonomous_positioning else ""
+    flags = ["--autonomous-positioning"] if options.autonomous_positioning else []
     if options.plot_only:
-        plot(measure.read_csv(measure.RESULTS / "e2_final_positions.csv"),
-             measure.read_csv(measure.RESULTS / "e2_max_difference.csv"))
+        plot(measure.read_csv(measure.RESULTS / f"e2_final_positions{suffix}.csv"),
+             measure.read_csv(measure.RESULTS / f"e2_max_difference{suffix}.csv"), suffix)
         return
 
     measure.RESULTS.mkdir(parents=True, exist_ok=True)
-    measure.write_csv(measure.RESULTS / "e2_machine.csv", [measure.machine()])
+    measure.write_csv(measure.RESULTS / f"e2_machine{suffix}.csv", [measure.machine()])
     rows = []
     while len(rows) < options.runs:
         size = min(options.parallel, options.runs - len(rows))
-        group = [measure.start_worker(Path(__file__), "--seed", options.seed)
+        group = [measure.start_worker(Path(__file__), "--seed", options.seed, *flags)
                  for _ in range(size)]
         for process in group:
             rows.append({"run": len(rows) + 1, **measure.worker_result(process)})
         print(f"{len(rows)}/{options.runs}", flush=True)
     summary = differences(rows)
-    measure.write_csv(measure.RESULTS / "e2_final_positions.csv", rows)
-    measure.write_csv(measure.RESULTS / "e2_max_difference.csv", summary)
-    plot(rows, summary)
+    measure.write_csv(measure.RESULTS / f"e2_final_positions{suffix}.csv", rows)
+    measure.write_csv(measure.RESULTS / f"e2_max_difference{suffix}.csv", summary)
+    plot(rows, summary, suffix)
     print(f"Maior diferença de posição final: {max(r['max_difference_cm'] for r in summary)} cm")
     print(f"Trajetórias diferentes: {len({row['sha256'] for row in rows})} (1 = todas idênticas)")
 

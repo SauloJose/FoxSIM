@@ -14,11 +14,12 @@ from pathlib import Path
 import measure
 
 
-def worker(seed):
+def worker(seed, autonomous):
     from batch import load_strategy, run_match
     before = measure.peak_memory_mib()
     row = run_match(load_strategy("intelligence.team:AggressiveTeam"),
-                    load_strategy("intelligence.team:DefensiveTeam"), seed)
+                    load_strategy("intelligence.team:DefensiveTeam"), seed,
+                    autonomous_positioning=autonomous)
     return {
         "seed": seed, "steps": row["steps"], "simulated_s": row["simulated_s"],
         "wall_s": row["wall_s"], "steps_per_s": round(row["steps"] / row["wall_s"], 1),
@@ -28,7 +29,7 @@ def worker(seed):
     }
 
 
-def plot(rows):
+def plot(rows, suffix=""):
     panels = (("steps_per_s", "Simulation steps per second", "{:,.0f}"),
               ("real_time_factor", "Real-time factor (×)", "{:.1f}"),
               ("peak_memory_mib", "Peak memory (MiB)", "{:.1f}"))
@@ -47,7 +48,7 @@ def plot(rows):
         axis.yaxis.set_major_formatter(lambda value, _: f"{value:,.0f}")
         axis.grid(axis="y", color=measure.GRID, linewidth=0.8)
         axis.tick_params(length=0)
-    measure.save_figure(figure, "e1_performance")
+    measure.save_figure(figure, f"e1_performance{suffix}")
 
 
 def main():
@@ -56,25 +57,29 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--plot-only", action="store_true",
                         help="refaz a figura a partir dos CSV, sem medir de novo")
+    parser.add_argument("--autonomous-positioning", action="store_true",
+                        help="liga o posicionamento autônomo; os arquivos ganham _autonomous")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.worker:
-        print(json.dumps(worker(options.seed)))
+        print(json.dumps(worker(options.seed, options.autonomous_positioning)))
         return
+    suffix = "_autonomous" if options.autonomous_positioning else ""
+    flags = ["--autonomous-positioning"] if options.autonomous_positioning else []
     if options.plot_only:
-        plot(measure.read_csv(measure.RESULTS / "e1_performance.csv"))
+        plot(measure.read_csv(measure.RESULTS / f"e1_performance{suffix}.csv"), suffix)
         return
 
     measure.RESULTS.mkdir(parents=True, exist_ok=True)
-    measure.write_csv(measure.RESULTS / "e1_machine.csv", [measure.machine()])
+    measure.write_csv(measure.RESULTS / f"e1_machine{suffix}.csv", [measure.machine()])
     rows = []
     for run in range(1, options.runs + 1):
         # Um processo por vez: execuções simultâneas disputariam o processador.
         result = measure.worker_result(
-            measure.start_worker(Path(__file__), "--seed", options.seed))
+            measure.start_worker(Path(__file__), "--seed", options.seed, *flags))
         rows.append({"run": run, **result})
         print(rows[-1], flush=True)
-    measure.write_csv(measure.RESULTS / "e1_performance.csv", rows)
+    measure.write_csv(measure.RESULTS / f"e1_performance{suffix}.csv", rows)
     summary = []
     for column in ("steps_per_s", "real_time_factor", "peak_memory_mib"):
         values = [row[column] for row in rows]
@@ -84,8 +89,8 @@ def main():
             "median": round(statistics.median(values), 3),
             "min": min(values), "max": max(values)})
         print(summary[-1])
-    measure.write_csv(measure.RESULTS / "e1_summary.csv", summary)
-    plot(rows)
+    measure.write_csv(measure.RESULTS / f"e1_summary{suffix}.csv", summary)
+    plot(rows, suffix)
 
 
 if __name__ == "__main__":
