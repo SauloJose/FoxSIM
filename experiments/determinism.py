@@ -72,7 +72,8 @@ def plot(rows, summary):
         if number in ("", "0"):
             field.plot([], [], marker, color=color, markersize=6,
                        label="Ball" if team == "Ball" else f"{team} team")
-    field.legend(loc="lower right", fontsize=8, frameon=False)
+    field.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncols=3, fontsize=8,
+                 frameon=False)
     field.set_title(f"Final positions, {len(rows)} runs overlaid", loc="left")
     field.set(xlabel="x (cm)", ylabel="y (cm)", aspect="equal", xlim=(5, 165), ylim=(-5, 135))
 
