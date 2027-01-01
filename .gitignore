@@ -147,4 +147,4 @@ __pycache__/
 *.pyo
 
 # Gerador da documentação (uso local)
-/docs/build_pdf.py
+build_py/
