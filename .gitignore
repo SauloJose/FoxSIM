@@ -147,8 +147,7 @@ __pycache__/
 *.pyo
 
 # Gerador da documentação (uso local)
-/docs/build_pdf.py
-/docs/build_intelligence_pdf.py
+build_py/
 
 # Resultados dos experimentos: dados sensíveis, só no computador local
 /experiments/results/
