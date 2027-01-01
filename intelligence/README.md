@@ -71,18 +71,18 @@ Com `AUTONOMOUS_POSITIONING`, `BehaviorTreeTeam.position()` leva cada robô à s
 
 | Nó | Comportamento |
 |---|---|
-| `ApproachBallNode` | Vai para trás da bola, contornando-a se preciso |
+| `ApproachBallNode` | Vai para trás da bola, contornando-a se preciso, e chega virado para o chute |
 | `ShootNode` | Conduz a bola na direção de ataque |
 | `CoverDefenseNode` | Fecha a linha entre a bola e o gol, fora da área |
 | `SupportReboundNode` | Acompanha o ataque pelo lado oposto ao da bola |
 | `SpinClearanceNode` | Gira no lugar para rebater a bola |
 | `EscapeStuckNode` | Sai de um travamento |
 | `LeaveAreaNode` | Robô de linha: sai da própria área |
-| `GuardGoalNode` | Goleiro: fecha o ângulo sobre a linha |
+| `GuardGoalNode` | Goleiro: fecha o ângulo sobre a linha, de lado para o campo |
 | `SaveShotNode` | Goleiro: vai ao ponto em que o chute vai cruzar |
 | `ClearBallNode` | Goleiro: empurra a bola para longe |
 
-Para posicionar um robô em um ponto, herde de `HoldPositionNode` e implemente só `target(robot)`: a base já desvia dos outros robôs e, na chegada, encara a bola. Funções prontas: `drive()`, `avoid_robots()`, `face()` e `clamp_to_field()`.
+Para posicionar um robô em um ponto, herde de `HoldPositionNode` e implemente só `target(robot)`: a base já desvia dos outros robôs e, na chegada, encara a bola. Funções prontas: `drive()`, `along_axis()`, `avoid_robots()`, `face()` e `clamp_to_field()`.
 
 ## Blackboard
 
@@ -173,6 +173,7 @@ Dê estratégias diferentes aos dois times para compará-las. `BehaviorTreeTeam`
 ## Cuidados
 
 - Comande com `drive()` ou `robot.go_to_point()` + `robot.set_wheel_speeds()`; assim o alvo aparece no debug.
+- Passe `angle` a `drive()` quando a orientação na chegada importar, e só para o destino final: em um ponto de desvio, ou em um alvo que anda com a bola, ela faria o robô curvar à toa. Se frente e traseira servirem nos dois sentidos, use `along_axis()` para escolher a menor curva.
 - Não escreva em `robot.body.velocity`: isso anula a resposta às colisões.
 - Guarde estado em `self` apenas em nós usados por um único robô. O que é do time vai no `Blackboard`.
 - Teste com os gols invertidos: a estratégia precisa funcionar para os dois lados.

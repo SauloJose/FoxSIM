@@ -4,6 +4,8 @@ import pymunk
 import math
 from foxsim.config import *
 
+ARRIVAL_ANGLE_TOLERANCE = math.radians(1.0)     # Alinhamento aceito no alvo
+
 # =============================================================================
 # Controlador Lyapunov (integrado localmente)
 # =============================================================================
@@ -11,24 +13,29 @@ from foxsim.config import *
 class LyapunovController:
     """
     Controlador baseado em função de Lyapunov para robô diferencial.
-    Estabiliza o robô em um ponto alvo com orientação livre.
+    Estabiliza o robô em um ponto alvo, com orientação livre ou com a direção
+    de chegada escolhida.
     """
-    def __init__(self, kv=1.5, kw=4.0, max_linear=None, max_angular=None):
+    def __init__(self, kv=1.5, kw=4.0, max_linear=None, max_angular=None, k_arrival=4.0):
         """
         :param kv: ganho da velocidade linear (cm/s por cm de erro)
         :param kw: ganho da velocidade angular (rad/s por rad de erro)
         :param max_linear: saturação da velocidade linear (cm/s)
         :param max_angular: saturação da velocidade angular (rad/s)
+        :param k_arrival: peso do erro da direção de chegada (sem unidade)
         """
+        self.k_arrival = k_arrival
         self.kv = kv
         self.kw = kw
         self.max_linear = max_linear
         self.max_angular = max_angular
 
-    def compute(self, target_pos, current_pos, current_angle, reverse=False):
+    def compute(self, target_pos, current_pos, current_angle, reverse=False,
+                target_angle=None):
         """
         Retorna (v, w) – velocidades linear e angular.
         reverse: alinha a traseira (e não a frente) do robô ao alvo.
+        target_angle: direção em que o robô deve andar ao chegar (rad), ou None.
         """
         ex = float(target_pos[0]) - float(current_pos[0])
         ey = float(target_pos[1]) - float(current_pos[1])
@@ -50,6 +57,18 @@ class LyapunovController:
         # Saturação
         if self.max_linear is not None:
             v = max(-self.max_linear, min(self.max_linear, v))
+        if target_angle is not None:
+            # Erro entre a reta até o alvo e a direção de chegada. O termo extra
+            # cancela o que o avanço acrescenta a V = (a² + k·e²) / 2, e sobra
+            # dV/dt = -kw·a²: o caminho se curva até chegar na direção pedida.
+            arrival_error = math.remainder(math.atan2(ey, ex) - target_angle, math.tau)
+            advance = (-v if reverse else v) / math.hypot(ex, ey)
+            sinc = math.sin(angle_error) / angle_error if angle_error else 1.0
+            w += advance * sinc * (angle_error + self.k_arrival * arrival_error)
+            if self.max_angular is not None and abs(w) > self.max_angular:
+                # Reduz as duas velocidades juntas para manter a curva.
+                v, w = v * self.max_angular / abs(w), math.copysign(self.max_angular, w)
+            return v, w
         if self.max_angular is not None:
             w = max(-self.max_angular, min(self.max_angular, w))
 
@@ -333,10 +352,12 @@ class Robot:
         """
         Calcula velocidades das rodas usando controle de Lyapunov.
 
-        target_angle: ângulo desejado ao chegar (não implementado nesta versão,
-                      mas pode ser incorporado futuramente).
+        target_angle: direção em que o robô deve chegar (rad). O caminho é curvado
+                      para isso e, no alvo, o robô gira parado o que faltar.
+                      None deixa a orientação livre.
         allow_reverse: se True, o robô vai de ré quando o alvo está atrás, em vez
-                       de girar 180° (o robô diferencial é simétrico).
+                       de girar 180° (o robô diferencial é simétrico). Ele pode
+                       então chegar com a traseira voltada para target_angle.
         """
         target_pos = np.asarray(target_pos, dtype=float)
         self.target_position = target_pos.copy()
@@ -346,7 +367,7 @@ class Robot:
         distance = math.hypot(pos_error[0], pos_error[1])
         if distance < 0.4:
             self.desired_velocity = np.array([0.0, 0.0], dtype=float)
-            return 0.0, 0.0
+            return self._turn_to(target_angle, allow_reverse)
 
         # Obter velocidades linear e angular do controlador Lyapunov
         if allow_reverse:
@@ -358,7 +379,8 @@ class Robot:
         else:
             self._reversing = False
         v, w = self.lyapunov.compute(
-            target_pos, self.position, self.angle, reverse=self._reversing)
+            target_pos, self.position, self.angle, reverse=self._reversing,
+            target_angle=target_angle)
         target_direction = pos_error / distance
         self.desired_velocity = target_direction * abs(v)
 
@@ -369,11 +391,26 @@ class Robot:
         # Limitar velocidades ao máximo permitido (já feito no controlador,
         # mas garantimos aqui também)
         max_speed = ROBOT_MAX_SPEED
+        if target_angle is not None:
+            # Com direção de chegada, reduz as duas juntas para manter a curva
+            scale = min(1.0, max_speed / max(abs(v_l), abs(v_r), 1e-9))
+            return v_l * scale, v_r * scale
         v_l = max(-max_speed, min(max_speed, v_l))
         v_r = max(-max_speed, min(max_speed, v_r))
 
         return v_l, v_r
 
+    def _turn_to(self, target_angle, allow_reverse):
+        """Rodas para girar parado até target_angle; zero se já está alinhado."""
+        if target_angle is None:
+            return 0.0, 0.0
+        error = math.remainder(target_angle - self.angle,
+                               math.pi if allow_reverse else math.tau)
+        if abs(error) < ARRIVAL_ANGLE_TOLERANCE:
+            return 0.0, 0.0
+        limit = self.lyapunov.max_angular
+        w = max(-limit, min(limit, self.lyapunov.kw * error))
+        return -w * self.distance_wheels / 2.0, w * self.distance_wheels / 2.0
 
     def reset(self):
         """Reseta posição e velocidades."""

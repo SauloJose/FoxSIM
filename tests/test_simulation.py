@@ -1,3 +1,4 @@
+import math
 import os
 import sys
 import unittest
@@ -53,6 +54,29 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(tuple(robot.target_position), tuple(target))
         self.assertEqual(tuple(robot.velocity), tuple(real_velocity_before))
         self.assertGreater((robot.desired_velocity ** 2).sum(), 0.0)
+
+    def arrive(self, robot, angle, allow_reverse):
+        """Leva o robô, sozinho, a um ponto e devolve o erro do ângulo final."""
+        target = (100.0, 100.0)
+        for _ in range(360):
+            robot.set_wheel_speeds(*robot.go_to_point(
+                target, angle, PHYSICS_DT, allow_reverse=allow_reverse))
+            robot.apply_motor_forces(PHYSICS_DT)
+            self.simulation.space.step(PHYSICS_DT)
+        self.assertLess(robot.distance_to(*target), 1.0)
+        return abs(math.degrees(math.remainder(
+            robot.angle - angle, math.pi if allow_reverse else math.tau)))
+
+    def test_go_to_point_arrives_in_the_requested_direction(self):
+        robot = self.simulation.blue_team.robots[1]
+        for allow_reverse in (False, True):
+            for start in (0.0, 120.0, 250.0):
+                for angle in (0.0, 90.0, 180.0, -45.0):
+                    with self.subTest(reverse=allow_reverse, start=start, angle=angle):
+                        robot.set_position(70.0, 100.0)
+                        robot.angle = math.radians(start)
+                        self.assertLess(
+                            self.arrive(robot, math.radians(angle), allow_reverse), 3.0)
 
     def test_robot_order_and_ids(self):
         self.assertEqual(

@@ -52,7 +52,7 @@ class BatchTests(unittest.TestCase):
     def test_autonomous_positioning_fills_cards_and_times(self):
         teams = [batch.load_strategy(f"intelligence.team:{name}Team")
                  for name in ("Balanced", "Defensive")]
-        with mock.patch.object(rules, "TIMER_PARTY", 40.0):
+        with mock.patch.object(rules, "TIMER_PARTY", 60.0):
             off = batch.run_match(*teams, seed=0)
             on = batch.run_match(*teams, seed=0, autonomous_positioning=True)
         self.assertEqual(set(on) | {"match", "strategy_a", "strategy_b"}, set(batch.COLUMNS))

@@ -9,7 +9,7 @@ essa interface; a classe de cada time é passada a `Simulation`, em main.py.
 `position()` é opcional: só é usado com AUTONOMOUS_POSITIONING, em config.py.
 """
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class Restart:
     quadrant: int | None     # Só na bola livre: 1 a 4, anti-horário a partir do alto à direita
     time_left: float         # Segundos simulados que restam para se posicionar
     references: dict         # id_robot -> (x, y) em que o robô deve parar (cm)
+    # id_robot -> ângulo de referência (rad), ou None se for livre. O árbitro não o exige.
+    angles: dict = field(default_factory=dict)
 
 
 class Strategy(ABC):

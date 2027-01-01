@@ -140,7 +140,9 @@ class IntelligenceTests(unittest.TestCase):
         while referee.positioning is not None:
             simulation._step(PHYSICS_DT)
         for robot in robots:
-            self.assertLessEqual(robot.distance_to(*spots[robot][:2]), POSITIONING_TOLERANCE)
+            x, y, angle = spots[robot]
+            self.assertLessEqual(robot.distance_to(x, y), POSITIONING_TOLERANCE)
+            self.assertLess(abs(math.remainder(robot.angle - angle, math.pi)), math.radians(5))
         self.assertEqual(referee.yellow_cards, [0, 0])
         self.assertEqual(referee.ball_pushes, 0)
 

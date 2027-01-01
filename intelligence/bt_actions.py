@@ -61,15 +61,26 @@ BEHIND_BALL_DIST = 11.0  # Distância do ponto de preparo atrás da bola
 ORBIT_RADIUS = 13.0      # Raio usado para contornar a bola
 
 
-def drive(robot, x, y, dt):
-    """Conduz o robô ao ponto usando o sentido (frente ou ré) mais próximo."""
-    v_l, v_r = robot.go_to_point((x, y), None, dt, allow_reverse=True)
+def drive(robot, x, y, dt, angle=None):
+    """
+    Conduz o robô ao ponto usando o sentido (frente ou ré) mais próximo.
+    angle: direção em que ele deve andar ao chegar (rad), ou None.
+    """
+    v_l, v_r = robot.go_to_point((x, y), angle, dt, allow_reverse=True)
     robot.set_wheel_speeds(v_l, v_r)
 
 
-def drive_outside_area(board, robot, x, y, dt):
+def drive_outside_area(board, robot, x, y, dt, angle=None):
     """`drive()` para os robôs de linha: contorna a própria área em vez de entrar."""
-    drive(robot, *board.route_around_area(robot, x, y), dt)
+    point = board.route_around_area(robot, x, y)
+    # Pontos intermediários são só de passagem: a direção vale para o destino.
+    drive(robot, *point, dt, angle if point == (x, y) else None)
+
+
+def along_axis(robot, x, y, angle):
+    """O sentido do eixo `angle` que exige a menor curva até (x, y)."""
+    line = math.atan2(y - robot.y, x - robot.x)
+    return angle if math.cos(line - angle) >= 0.0 else angle + math.pi
 
 
 def avoid_robots(robot, x, y, others):
@@ -164,8 +175,8 @@ class ShootNode(Node):
 
 class ApproachBallNode(Node):
     """
-    Posiciona o robô atrás da bola prevista. Se ele estiver à frente dela,
-    contorna-a pelo lado mais livre em vez de empurrá-la contra o próprio gol.
+    Posiciona o robô atrás da bola prevista, já virado para o chute. Se ele
+    estiver à frente dela, contorna-a pelo lado mais livre em vez de empurrá-la contra o próprio gol.
     """
     def __init__(self, board):
         self.board = board
@@ -177,6 +188,7 @@ class ApproachBallNode(Node):
         along = dx * ax + dy * ay
         lateral = -dx * ay + dy * ax
 
+        angle = None
         behind = (bx - ax * BEHIND_BALL_DIST, by - ay * BEHIND_BALL_DIST)
         if math.dist(behind, clamp_to_field(*behind)) > 4.0:
             # Não cabe um robô atrás da bola: vai direto nela para rebater.
@@ -190,9 +202,11 @@ class ApproachBallNode(Node):
                     break
         else:
             x, y = behind
+            angle = math.atan2(ay, ax)
         x, y = clamp_to_field(x, y)
-        x, y = avoid_robots(robot, x, y, team + enemy_team)
-        drive_outside_area(self.board, robot, x, y, dt)
+        point = avoid_robots(robot, x, y, team + enemy_team)
+        drive_outside_area(
+            self.board, robot, *point, dt, angle if point == (x, y) else None)
         return Status.RUNNING
 
 
@@ -209,6 +223,7 @@ class HoldPositionNode(Node):
     def tick(self, robot, ball, team, enemy_team, dt):
         x, y = self.board.outside_area(*clamp_to_field(*self.target(robot)))
         if robot.distance_to(x, y) > self.ARRIVAL_DIST:
+            # Sem direção de chegada: o ponto anda com a bola, e curvar atrasaria.
             x, y = avoid_robots(robot, x, y, team + enemy_team)
             drive_outside_area(self.board, robot, x, y, dt)
         else:
@@ -318,7 +333,7 @@ def guard_goal_line(robot, line_x, y, dt):
     reach = GOAL_HALF_WIDTH - 3.0
     y = clamp(y, CENTER_Y - reach, CENTER_Y + reach)
     if robot.distance_to(line_x, y) > 1.5:
-        drive(robot, line_x, y, dt)
+        drive(robot, line_x, y, dt, along_axis(robot, line_x, y, math.pi / 2.0))
     else:
         face(robot, math.pi / 2.0)
 

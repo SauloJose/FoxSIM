@@ -169,6 +169,8 @@ class MyTeam(Strategy):
             robot.set_wheel_speeds(v_l, v_r)
 ```
 
+O segundo argumento de `go_to_point()` é a direção em que o robô deve chegar, em radianos: com `math.pi / 2`, ele curva o caminho e termina virado para cima. Com `None`, a orientação fica livre e o caminho é o mais curto.
+
 Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`.
 
 O exemplo dá uma ordem diferente ao goleiro usando `id_robot`. Veja mais em [Comandando cada robô](#comandando-cada-robô).
@@ -262,7 +264,8 @@ class WalkingTeam(MyTeam):
     def position(self, robots, opponents, ball, restart, dt):
         for robot in robots:
             target = restart.references[robot.id_robot]
-            v_l, v_r = robot.go_to_point(target, None, dt, allow_reverse=True)
+            angle = restart.angles[robot.id_robot]
+            v_l, v_r = robot.go_to_point(target, angle, dt, allow_reverse=True)
             robot.set_wheel_speeds(v_l, v_r)
 ```
 
@@ -275,11 +278,12 @@ class WalkingTeam(MyTeam):
 | `quadrant` | Só na bola livre: 1 a 4, em sentido anti-horário a partir do alto à direita |
 | `time_left` | Segundos simulados que restam |
 | `references` | `id_robot` → `(x, y)` em que o robô deve parar |
+| `angles` | `id_robot` → ângulo de referência (rad), ou `None` se for livre. O árbitro não o exige |
 
 - O jogo recomeça quando todos os robôs dos dois times estão parados a até 4 cm da referência. O limite é de 8 s simulados.
 - O time que passa do limite recebe um cartão amarelo, e o árbitro coloca os robôs dele.
 - Um time sem `position()` é colocado pelo árbitro, sem cartão. Estratégias antigas funcionam sem mudança.
-- O exemplo anda em linha reta: ele não desvia da bola nem de outros robôs. Se a bola for empurrada, ela volta à marca. A classe `BehaviorTreeTeam`, em [`intelligence/team.py`](intelligence/team.py), contorna a bola.
+- O exemplo vai direto à referência: ele não desvia da bola nem de outros robôs. Se a bola for empurrada, ela volta à marca. A classe `BehaviorTreeTeam`, em [`intelligence/team.py`](intelligence/team.py), contorna a bola.
 - O início de cada período e a disputa de pênaltis são sempre automáticos.
 
 As regras completas e o que fica de fora estão no [README do árbitro](src/foxsim/simulator/rules/README.md#posicionamento-autônomo).
@@ -374,7 +378,7 @@ Desempenho e reprodutibilidade em partidas completas são medições, e não tes
 ## Limitações
 
 - A percepção é perfeita: sem ruído nem atraso de câmera.
-- O ângulo final de `go_to_point()` ainda não tem efeito, então a orientação dos robôs não é exigida no posicionamento autônomo.
+- No posicionamento autônomo, o árbitro confere a posição dos robôs, mas não a orientação.
 - O posicionamento autônomo usa posições de referência fixas, não prevê expulsão e, nos times que acompanham o projeto, não desvia de outros robôs. Robôs que se travam no caminho podem levar o time ao limite de 8 s.
 
 ## Próximos passos

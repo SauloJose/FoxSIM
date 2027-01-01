@@ -17,7 +17,9 @@ Robô de tração diferencial.
 | `set_wheel_speeds(v_l, v_r, priority=False)` | Comanda as rodas |
 | `distance_to(x, y)` | Distância até um ponto |
 
-`go_to_point()` usa um controlador de Lyapunov e não move o robô sozinho: passe o resultado a `set_wheel_speeds()`. Com `allow_reverse=True`, o robô vai de ré quando o alvo está atrás. O parâmetro `target_angle` ainda não tem efeito.
+`go_to_point()` usa um controlador de Lyapunov e não move o robô sozinho: passe o resultado a `set_wheel_speeds()`. Com `allow_reverse=True`, o robô vai de ré quando o alvo está atrás. 
+
+`target_angle` é a direção em que o robô deve chegar, em radianos. O caminho se curva para isso e, no alvo, o robô gira parado o que faltar, até 1° de erro. Com `allow_reverse=True`, ele pode chegar de ré, com a traseira voltada para essa direção. Com `None`, a orientação fica livre. O peso da direção de chegada é `k_arrival`, no `LyapunovController`: valores maiores alinham mais cedo, com um caminho mais longo.
 
 O comando vira força em `apply_motor_forces()`, chamado uma vez por passo de física. Não escreva em `body.velocity` a cada passo: isso anula a resposta às colisões e os robôs se atravessam.
 

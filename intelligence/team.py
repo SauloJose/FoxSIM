@@ -8,7 +8,7 @@ pode ser passada à simulação, em main.py:
 """
 from foxsim.simulator.strategy import Strategy
 
-from .bt_actions import avoid_robots, drive
+from .bt_actions import along_axis, avoid_robots, drive, face
 from .strategies import StrategyManager, TeamStrategy
 
 ARRIVAL_DIST = 1.0      # Distância da referência em que o robô para (cm)
@@ -37,13 +37,19 @@ class BehaviorTreeTeam(Strategy):
             self.trees[robot.id_robot].tick(robot, ball, robots, opponents, dt)
 
     def position(self, robots, opponents, ball, restart, dt):
-        """Leva cada robô à sua referência, contornando a bola."""
+        """Leva cada robô à sua referência, já no ângulo dela, contornando a bola."""
         for robot in robots:
             x, y = restart.references[robot.id_robot]
-            if robot.distance_to(x, y) <= ARRIVAL_DIST:
+            angle = restart.angles[robot.id_robot]
+            if robot.distance_to(x, y) > ARRIVAL_DIST:
+                point = avoid_robots(robot, x, y, [ball])
+                if angle is not None:
+                    angle = along_axis(robot, x, y, angle)
+                drive(robot, *point, dt, angle if point == (x, y) else None)
+            elif angle is None:
                 robot.set_wheel_speeds(0.0, 0.0)
             else:
-                drive(robot, *avoid_robots(robot, x, y, [ball]), dt)
+                face(robot, angle)
 
 
 class AggressiveTeam(BehaviorTreeTeam):

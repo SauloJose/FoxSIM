@@ -61,6 +61,8 @@ class Positioning:
             time_left=self.time_left,
             references={r.id_robot: self.placement.spots[r][:2]
                         for r in self._robots_of(team)},
+            angles={r.id_robot: self.placement.spots[r][2]
+                    for r in self._robots_of(team)},
         )
 
     # --- Bola ---------------------------------------------------------------
