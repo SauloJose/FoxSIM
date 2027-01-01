@@ -11,9 +11,10 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from foxsim.simulator.rules import rules
 from foxsim.simulator.rules.rules import Decisions, GameState, MatchPhase, robots_touch
 from foxsim.simulator.simulation import Simulation
-from foxsim.config import BALL_RADIUS_CM, RESTART_DELAY
+from foxsim.config import BALL_RADIUS_CM, RESTART_DELAY, ROBOT_SIZE_CM
 
 DT = 0.1
+TOUCHING = ROBOT_SIZE_CM + 0.1     # Entre os centros de dois robôs encostados
 
 
 class ArbitratorTestCase(unittest.TestCase):
@@ -167,12 +168,12 @@ class FoulTests(ArbitratorTestCase):
 
     def test_partial_overlap_counts_as_inside_area(self):
         area = self.arbitrator.areas[self.simulation.blue_team]
-        self.blue[1].set_position(28.9, 90.0)
+        self.blue[1].set_position(25.0 + ROBOT_SIZE_CM / 2 - 0.1, 90.0)
         self.assertTrue(area.contains_robot(self.blue[1]))
-        self.blue[1].set_position(29.1, 90.0)
+        self.blue[1].set_position(25.0 + ROBOT_SIZE_CM / 2 + 0.1, 90.0)
         self.assertFalse(area.contains_robot(self.blue[1]))
         # Diante do gol, o arco avança 5 cm.
-        self.blue[1].set_position(33.9, 65.0)
+        self.blue[1].set_position(30.0 + ROBOT_SIZE_CM / 2 - 0.1, 65.0)
         self.assertTrue(area.contains_robot(self.blue[1]))
 
     def push(self, pusher, victim, vx):
@@ -182,32 +183,32 @@ class FoulTests(ArbitratorTestCase):
 
     def test_pushing_without_ball_is_free_kick(self):
         self.blue[1].set_position(60.0, 45.0)
-        self.red[1].set_position(68.1, 45.0)
+        self.red[1].set_position(60.0 + TOUCHING, 45.0)
         self.assertEqual(self.push(self.blue[1], self.red[1], 30.0),
                          Decisions.FREE_KICK_ENEMY)
 
     def test_pushing_with_ball_between_is_legal(self):
         self.blue[1].set_position(60.0, 45.0)
-        self.red[1].set_position(68.1, 45.0)
+        self.red[1].set_position(60.0 + TOUCHING, 45.0)
         self.ball.position = (64.0, 51.2)
         self.assertIsNone(self.push(self.blue[1], self.red[1], 30.0))
 
     def test_mutual_pushing_is_legal(self):
         self.blue[1].set_position(60.0, 45.0)
-        self.red[1].set_position(68.1, 45.0)
+        self.red[1].set_position(60.0 + TOUCHING, 45.0)
         self.command(self.blue[1], 30.0)
         self.command(self.red[1], -30.0)
         self.assertIsNone(self.evaluate_for(rules.PUSH_TIME * 2))
 
     def test_pushing_goalkeeper_is_goal_kick(self):
         self.red[0].set_position(152.0, 90.0)
-        self.blue[1].set_position(143.9, 90.0)
+        self.blue[1].set_position(152.0 - TOUCHING, 90.0)
         self.assertEqual(self.push(self.blue[1], self.red[0], 30.0),
                          Decisions.GOALKICK_ENEMY)
 
     def test_defender_pushing_in_own_area_is_penalty(self):
         self.blue[1].set_position(20.0, 95.0)
-        self.red[1].set_position(28.1, 95.0)
+        self.red[1].set_position(20.0 + TOUCHING, 95.0)
         self.assertEqual(self.push(self.blue[1], self.red[1], 30.0),
                          Decisions.PENALTY_ENEMY)
 
