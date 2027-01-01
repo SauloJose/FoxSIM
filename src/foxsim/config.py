@@ -136,7 +136,7 @@ XVBALL_INIT, YVBALL_INIT = reference_to_virtual([
 # DADOS FÍSICOS DO ROBÔ E BOLA
 # ------------------------------------------------------------
 #ROBÔ
-ROBOT_MASS = 1
+ROBOT_MASS = 0.3    # kg; robô VSSS da ITAndroids (SBAI 2017, Tabela 1)
 ROBOT_SIZE_CM = 8.0
 ROBOT_WHEELS_RADIUS_CM = 4.0
 ROBOT_DISTANCE_WHEELS_CM = 8.0
