@@ -41,7 +41,7 @@ AREA_FRONT = -60.0            # Avanço da linha da área (cm)
 AREA_HALF_HEIGHT = 35.0       # Meia altura da área (cm)
 ARC_ADVANCE = -67.5           # Avanço do centro do arco (cm)
 ARC_RADIUS = 12.5             # Raio do arco (cm)
-AREA_MARGIN = 7.5             # Meia diagonal do robô (5,7 cm) mais a folga de frenagem
+AREA_MARGIN = 7.5             # Meia diagonal do robô (5,3 cm) mais a folga de frenagem
 AREA_CORNER = (-46.0, 45.0)   # Ponto por onde se contorna a área: (avanço, |altura|)
 AIM_SWITCH_BONUS = 4.0       # Inércia para não trocar de canto a todo tick (cm)
 

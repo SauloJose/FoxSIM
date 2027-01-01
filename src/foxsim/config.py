@@ -137,9 +137,9 @@ XVBALL_INIT, YVBALL_INIT = reference_to_virtual([
 # ------------------------------------------------------------
 #ROBÔ
 ROBOT_MASS = 0.3    # kg; robô VSSS da ITAndroids (SBAI 2017, Tabela 1)
-ROBOT_SIZE_CM = 8.0
+ROBOT_SIZE_CM = 7.5    # Limite do regulamento (regra 3.2.1)
 ROBOT_WHEELS_RADIUS_CM = 4.0
-ROBOT_DISTANCE_WHEELS_CM = 8.0
+ROBOT_DISTANCE_WHEELS_CM = 7.5
 ROBOT_DISTANCE_WHEELS_TO_CENTER_CM = ROBOT_DISTANCE_WHEELS_CM / 2
 ROBOT_MAX_SPEED = 35
 
