@@ -137,8 +137,7 @@ A **[documentação oficial em PDF](docs/FoxSIM-Documentacao.pdf)** explica o pr
 | Quero… | Leia |
 |---|---|
 | Criar e usar a minha estratégia | [Criando uma estratégia](#criando-uma-estratégia) |
-| Mexer na estratégia que acompanha o projeto | [Inteligência](intelligence/README.md) |
-| Entender a matemática da estratégia | [Guia técnico em PDF](intelligence/FoxSIM-Inteligencia.pdf) |
+| Usar os times que acompanham o projeto | [Times prontos](intelligence/README.md) |
 | Entender o ciclo da simulação | [Simulador](src/foxsim/simulator/README.md) |
 | Conhecer as regras aplicadas | [Árbitro](src/foxsim/simulator/rules/README.md) |
 | Mexer no robô, na bola ou no campo | [Objetos](src/foxsim/simulator/objects/README.md) |
@@ -344,7 +343,7 @@ python -m unittest discover -s tests -k kickoff -v                # Testes com "
 | `test_batch.py` | Partidas em lote, contagem de faltas e posse |
 | `test_strategy.py` | Classe de cada time, validação, dados entregues pela interface e troca de lado |
 
-O conjunto da estratégia fica em `intelligence/tests/test_intelligence.py` e verifica as árvores, os papéis, o contorno da própria área e o posicionamento nas marcações.
+O conjunto da estratégia fica em `intelligence/tests/test_intelligence.py` e verifica os times prontos.
 
 **Lendo o resultado.** A última linha é `OK` se tudo passou. `FAIL` indica um resultado diferente do esperado, e `ERROR`, uma exceção; nos dois casos, o nome do teste e a linha aparecem acima. Mensagens do pygame no terminal são normais.
 

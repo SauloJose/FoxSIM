@@ -107,7 +107,7 @@ def new_figure(columns, width, height, **options):
 
 
 def save_figure(figure, name):
-    """PNG para conferir e PDF vetorial para o artigo."""
+    """PNG para conferir e PDF vetorial."""
     RESULTS.mkdir(parents=True, exist_ok=True)
     for extension in ("png", "pdf"):
         figure.savefig(RESULTS / f"{name}.{extension}", dpi=300)
