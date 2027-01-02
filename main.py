@@ -16,7 +16,8 @@ from intelligence.team import AggressiveTeam, DefensiveTeam
 
 if __name__ == "__main__":
     simulation = Simulation(
-        blue_strategy=AggressiveTeam,    # Time A: ataca para a direita
-        red_strategy=DefensiveTeam,      # Time B: ataca para a esquerda
+        blue_strategy=AggressiveTeam,    # Time A: ataca para a direita no 1º tempo
+        red_strategy=DefensiveTeam,      # Time B: ataca para a esquerda no 1º tempo
+        autonomous_positioning=True,
     )
     simulation.run()

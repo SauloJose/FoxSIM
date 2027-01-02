@@ -19,7 +19,7 @@ python experiments/batch.py --a intelligence.team:AggressiveTeam --b intelligenc
 | `--autonomous-positioning` | Liga o [posicionamento autônomo](../src/foxsim/simulator/rules/README.md#posicionamento-autônomo) | valor de `config.py` |
 | `--output` | Arquivo CSV | `experiments/results/batch.csv` |
 
-> **As sementes não geram amostras independentes.** O único sorteio do simulador é a primeira saída, e as estratégias da pasta `intelligence` não sorteiam nada. Para um par de estratégias, só existem quatro partidas diferentes: duas saídas × dois lados. Repetir mais sementes repete as mesmas partidas, e uma média ou um teste estatístico sobre elas não teria sentido. Para obter variação, é preciso definir uma fonte de aleatoriedade, como ruído de percepção ou nas posições iniciais.
+> **Cada semente gera uma partida diferente.** A semente sorteia a primeira saída e uma pequena variação na posição e no ângulo de cada robô que o árbitro coloca (±1 cm e ±5°). Use várias sementes para comparar estratégias. As duas partidas de uma semente com `--swap-sides` usam o mesmo sorteio, então analise-as como um par. Com `PLACEMENT_NOISE = False`, só existem quatro partidas por par de estratégias.
 
 ### Colunas
 
@@ -28,7 +28,7 @@ Os sufixos `_a` e `_b` indicam a **estratégia**, em qualquer lado do campo.
 | Coluna | Significado |
 |---|---|
 | `match`, `seed`, `strategy_a`, `strategy_b` | Identificação da partida |
-| `side_a` | Lado que A defende: `left` (azul) ou `right` (vermelho) |
+| `side_a` | Lado que A defende no 1º tempo: `left` (azul) ou `right` (vermelho). No 2º tempo os times trocam |
 | `goals_*` | Placar |
 | `fouls_*` | Faltas **cometidas**: soma das três colunas seguintes |
 | `penalties_*`, `free_kicks_*`, `goal_kicks_*` | Faltas cometidas, pela cobrança que causaram |
@@ -62,11 +62,13 @@ Precisam de duas bibliotecas a mais: `pip install -r experiments/requirements.tx
 |---|---|
 | [performance.py](performance.py) (E1) | Passos por segundo, fator de tempo real e pico de memória, em 10 processos, um de cada vez |
 | [determinism.py](determinism.py) (E2) | Maior diferença da posição final entre 30 processos com a mesma semente |
+| [referee.py](referee.py) (E3) | Decisões do árbitro em 3.200 situações sorteadas: metade deve ser marcada, metade é legal |
 
-- As duas jogam uma partida completa de `AggressiveTeam` contra `DefensiveTeam`, com o árbitro ligado e a semente 0.
+- E1 e E2 jogam uma partida completa de `AggressiveTeam` contra `DefensiveTeam`, com o árbitro ligado e a semente 0.
 - **Fator de tempo real:** tempo simulado dividido pelo tempo de execução. A criação da simulação não entra na conta.
 - **Memória:** pico da memória residente do processo inteiro, com o Python e as bibliotecas.
 - **E2:** além da posição final, compara um SHA-256 do estado de todos os corpos em todos os passos.
+- **E3:** cada regra é testada com os dois times e antes e depois da troca de lado. Os robôs são postos na situação e não andam; o resultado fica em `e3_referee.csv`.
 - `e1_machine.csv` e `e2_machine.csv` registram o processador, as versões e a carga do processador antes de medir. No E1, feche os outros programas: a carga reduz o desempenho medido.
 - `--autonomous-positioning` mede com o posicionamento autônomo; os arquivos ganham o sufixo `_autonomous`.
 - `--plot-only` refaz as figuras a partir dos CSV.

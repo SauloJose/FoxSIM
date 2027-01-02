@@ -17,7 +17,7 @@ from pathlib import Path
 
 import measure
 
-BODIES = ("Ball", "Left 0", "Left 1", "Left 2", "Right 0", "Right 1", "Right 2")
+BODIES = ("Ball", "A 0", "A 1", "A 2", "B 0", "B 1", "B 2")
 
 
 def worker(seed, autonomous):
@@ -38,8 +38,8 @@ def worker(seed, autonomous):
     match = Recorded(load_strategy("intelligence.team:AggressiveTeam"),
                      load_strategy("intelligence.team:DefensiveTeam"), seed, autonomous)
     match.play()
-    result = {"seed": seed, "steps": match.steps, "goals_left": match.arbitrator.score[0],
-              "goals_right": match.arbitrator.score[1], "sha256": match.digest.hexdigest()}
+    result = {"seed": seed, "steps": match.steps, "goals_a": match.arbitrator.score[0],
+              "goals_b": match.arbitrator.score[1], "sha256": match.digest.hexdigest()}
     for name, body in zip(BODIES, match.bodies()):
         # O JSON e o CSV guardam todos os dígitos de cada número.
         result[f"{name} x"], result[f"{name} y"] = body.position
@@ -62,8 +62,8 @@ def plot(rows, summary, suffix=""):
     field.plot((85, 85), (0, 130), color=measure.GRID, linewidth=1)
     for name in BODIES:
         team, _, number = name.partition(" ")
-        color, marker, size = {"Ball": (measure.ORANGE, "o", 6), "Left": (measure.BLUE, "s", 11),
-                               "Right": (measure.RED, "D", 10)}[team]
+        color, marker, size = {"Ball": (measure.ORANGE, "o", 6), "A": (measure.BLUE, "s", 11),
+                               "B": (measure.RED, "D", 10)}[team]
         for row in rows:
             field.plot(row[f"{name} x"], row[f"{name} y"], marker, color=color, markersize=size,
                        markeredgecolor="white", markeredgewidth=0.8)
@@ -71,7 +71,7 @@ def plot(rows, summary, suffix=""):
                    fontsize=7, ha="center", va="center_baseline")
         if number in ("", "0"):
             field.plot([], [], marker, color=color, markersize=6,
-                       label="Ball" if team == "Ball" else f"{team} team")
+                       label="Ball" if team == "Ball" else f"Team {team}")
     field.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncols=3, fontsize=8,
                  frameon=False)
     field.set_title(f"Final positions, {len(rows)} runs overlaid", loc="left")
