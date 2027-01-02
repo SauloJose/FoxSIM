@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from foxsim.simulator.rules import rules
 from foxsim.simulator.rules.rules import Decisions, GameState, MatchPhase, robots_touch
 from foxsim.simulator.simulation import Simulation
-from foxsim.config import BALL_RADIUS_CM, RESTART_DELAY, ROBOT_SIZE_CM
+from foxsim.config import (
+    BALL_RADIUS_CM, PLACEMENT_NOISE_CM, PLACEMENT_NOISE_DEG, RESTART_DELAY, ROBOT_SIZE_CM,
+)
 
 DT = 0.1
 TOUCHING = ROBOT_SIZE_CM + 0.1     # Entre os centros de dois robôs encostados
@@ -22,7 +24,7 @@ class ArbitratorTestCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.simulation = Simulation()
+        cls.simulation = Simulation(placement_noise=False)
 
     @classmethod
     def tearDownClass(cls):
@@ -289,6 +291,43 @@ class PlacementTests(ArbitratorTestCase):
                 self.assertNotEqual(near[0].team, near[1].team)
 
 
+class PlacementNoiseTests(unittest.TestCase):
+    def placed(self, seed):
+        """Posições sorteadas de uma cobrança e a colocação exata dela."""
+        simulation = Simulation(seed=seed)
+        self.addCleanup(simulation.shutdown)
+        pieces = simulation.arbitrator.set_pieces
+        simulation.ball.position = (100.0, 40.0)
+        exact = pieces.free_kick(simulation.blue_team)
+        pieces.apply(exact)
+        return simulation, exact, [
+            (r.x, r.y, r.angle) for r in simulation.bots]
+
+    def test_variation_is_small_and_comes_from_the_seed(self):
+        simulation, exact, first = self.placed(1)
+        for robot in simulation.bots:
+            x, y, angle = exact.spots[robot]
+            self.assertLessEqual(abs(robot.x - x), PLACEMENT_NOISE_CM)
+            self.assertLessEqual(abs(robot.y - y), PLACEMENT_NOISE_CM)
+            self.assertNotEqual(robot.x, x)
+            if angle is not None:
+                self.assertLessEqual(
+                    abs(math.degrees(robot.angle - angle)), PLACEMENT_NOISE_DEG + 1e-9)
+        self.assertEqual(tuple(simulation.ball.position), tuple(exact.ball))
+        self.assertEqual(self.placed(1)[2], first)
+        self.assertNotEqual(self.placed(2)[2], first)
+
+    def test_robots_never_overlap_after_a_kickoff(self):
+        simulation = Simulation(seed=0)
+        self.addCleanup(simulation.shutdown)
+        robots = simulation.bots
+        for _ in range(200):
+            simulation.arbitrator.start_match()
+            for index, robot in enumerate(robots):
+                for other in robots[index + 1:]:
+                    self.assertFalse(robots_touch(robot, other))
+
+
 class MatchFlowTests(ArbitratorTestCase):
     def test_two_halves_then_draw(self):
         first = self.arbitrator.kickoff_team
@@ -298,6 +337,33 @@ class MatchFlowTests(ArbitratorTestCase):
         self.evaluate_for(rules.INTERVAL_DURATION + DT)
         self.assertEqual(self.end_period(), Decisions.FINISH)
         self.assertEqual(self.arbitrator.reason, "Empate")
+
+    def test_teams_change_sides_at_halftime(self):
+        self.arbitrator.start_match()
+        self.assertFalse(self.arbitrator.sides_swapped)
+        before = {r: (r.x, r.y, r.angle) for r in self.blue + self.red}
+        self.end_period()
+        self.assertTrue(self.arbitrator.sides_swapped)
+        self.assertIn("troca de lado", self.arbitrator.reason)
+        # Cada robô ocupa o lugar oposto ao seu, girado de 180° no centro (85, 65).
+        for robot in (self.blue[0], self.red[0]):
+            x, y, angle = before[robot]
+            self.assertAlmostEqual(robot.x, 170.0 - x)
+            self.assertAlmostEqual(robot.y, 130.0 - y)
+            self.assertAlmostEqual(math.cos(robot.angle - angle), -1.0)
+        self.evaluate_for(rules.INTERVAL_DURATION + DT)
+        # A bola no gol da direita agora é gol do Time B.
+        self.ball.position = (165.0, 65.0)
+        self.assertEqual(self.arbitrator.evaluate(DT), Decisions.ENEMY_GOAL)
+        self.assertEqual(self.arbitrator.score, [0, 1])
+        self.simulation.reset()
+        self.assertFalse(self.arbitrator.sides_swapped)
+
+    @mock.patch.object(rules, "SWAP_SIDES_AT_HALFTIME", False)
+    def test_side_change_can_be_turned_off(self):
+        self.end_period()
+        self.assertEqual(self.arbitrator.phase, MatchPhase.SECOND_HALF)
+        self.assertFalse(self.arbitrator.sides_swapped)
 
     def go_to_shootout(self):
         for phase in (MatchPhase.SECOND_HALF, MatchPhase.EXTRA_TIME, MatchPhase.SHOOTOUT):
@@ -310,8 +376,8 @@ class MatchFlowTests(ArbitratorTestCase):
         if not scored:
             decision = self.end_period()
         else:
-            blue_kicks = self.arbitrator.kickoff_team is self.simulation.blue_team
-            self.ball.position = (165.0 if blue_kicks else 5.0, 65.0)
+            attack = self.arbitrator.set_pieces.sign(self.arbitrator.kickoff_team)
+            self.ball.position = (85.0 + 80.0 * attack, 65.0)
             decision = self.arbitrator.evaluate(DT)
             self.simulation.handle_arbitrator_decision(decision)
         self.evaluate_for(rules.INTERVAL_DURATION + DT)

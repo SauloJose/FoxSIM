@@ -171,7 +171,7 @@ class MyTeam(Strategy):
 
 O segundo argumento de `go_to_point()` é a direção em que o robô deve chegar, em radianos: com `math.pi / 2`, ele curva o caminho e termina virado para cima. Com `None`, a orientação fica livre e o caminho é o mais curto.
 
-Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`.
+Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`. No 2º tempo os times trocam de lado: o simulador cria a sua classe de novo, com o `self.team` do novo lado. O que você guardou no objeto durante o 1º tempo se perde.
 
 O exemplo dá uma ordem diferente ao goleiro usando `id_robot`. Veja mais em [Comandando cada robô](#comandando-cada-robô).
 
@@ -300,7 +300,10 @@ Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais 
 | `POSITIONING_TIME` | Limite para se posicionar (s simulados) | 8 |
 | `POSITIONING_TOLERANCE` | Distância aceita até a referência (cm) | 4 |
 | `SIMULATION_SPEED` | Ritmo de exibição (1.0 = tempo real); não muda a duração simulada | 1.67 |
-| `ROBOT_MAX_SPEED` | Velocidade máxima do robô (cm/s) | 35 |
+| `ROBOT_MAX_SPEED` | Velocidade máxima de cada roda (cm/s) | 90 |
+| `SWAP_SIDES_AT_HALFTIME` | Os times trocam de lado no 2º tempo | `True` |
+| `PLACEMENT_NOISE` | Pequena variação sorteada ao colocar os robôs | `True` |
+| `PLACEMENT_NOISE_CM`, `PLACEMENT_NOISE_DEG` | Limite da variação em x e y (cm) e no ângulo (graus) | 1 e 5 |
 | `FPS` | Limite de quadros por segundo | 100 |
 
 O tamanho da janela é escolhido pelo monitor. Para fixá-lo, defina `FOXSIM_UI_SCALE` (de 1.0 a 3.0):
@@ -333,13 +336,13 @@ python -m unittest discover -s tests -k kickoff -v                # Testes com "
 
 | Arquivo em `tests/` | O que verifica |
 |---|---|
-| `test_arbitrator.py` | Cada regra, com casos marcados e legais; tempo, desempate, reposicionamento e saída após o gol |
+| `test_arbitrator.py` | Cada regra, com casos marcados e legais; tempo, troca de lado, desempate, reposicionamento, variação sorteada e saída após o gol |
 | `test_positioning.py` | Posicionamento autônomo: prazo, cartão, colocação automática, bola empurrada e pausa |
-| `test_simulation.py` | Passos fixos, atalhos, tela cheia, painel e conversão de coordenadas |
+| `test_simulation.py` | Passos fixos, controle do robô, limite das rodas, atrito da bola, atalhos, tela cheia, painel e conversão de coordenadas |
 | `test_time.py` | Tempo simulado, reinícios e pausa |
 | `test_reproducibility.py` | Mesma semente, mesmo resultado em processos separados |
 | `test_batch.py` | Partidas em lote, contagem de faltas e posse |
-| `test_strategy.py` | Classe de cada time, validação e dados entregues pela interface |
+| `test_strategy.py` | Classe de cada time, validação, dados entregues pela interface e troca de lado |
 
 O conjunto da estratégia fica em `intelligence/tests/test_intelligence.py` e verifica as árvores, os papéis, o contorno da própria área e o posicionamento nas marcações.
 

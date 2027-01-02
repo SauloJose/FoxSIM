@@ -53,7 +53,7 @@ O Time A (azul) ataca para a direita; o Time B (vermelho), para a esquerda. Âng
 
 ## Estratégias
 
-Toda estratégia implementa a interface `Strategy`: recebe um `TeamInfo` na criação e comanda os robôs em `step(robots, opponents, ball, dt)`. As listas trazem só os robôs em campo; use `id_robot` (0, 1 ou 2) para saber qual é cada um. `create_strategy()` confere se a classe recebida segue a interface e cria o objeto. O simulador não conhece mais nada da estratégia, então ela pode usar qualquer técnica. Passo a passo: [README principal](../../../README.md#criando-uma-estratégia).
+Toda estratégia implementa a interface `Strategy`: recebe um `TeamInfo` na criação e comanda os robôs em `step(robots, opponents, ball, dt)`. As listas trazem só os robôs em campo; use `id_robot` (0, 1 ou 2) para saber qual é cada um. `create_strategy()` confere se a classe recebida segue a interface e cria o objeto. O simulador não conhece mais nada da estratégia, então ela pode usar qualquer técnica. Na troca de lado do 2º tempo, ele cria as duas de novo, com o `TeamInfo` do novo lado. Passo a passo: [README principal](../../../README.md#criando-uma-estratégia).
 
 `position(robots, opponents, ball, restart, dt)` é opcional e só é usado com o [posicionamento autônomo](rules/README.md#posicionamento-autônomo). `restart` é um `Restart`, com a marcação, o tempo restante e a posição e o ângulo de referência de cada robô.
 
@@ -95,10 +95,11 @@ O cronômetro acompanha a simulação, então um laço rápido como esse também
 
 `Simulation(..., seed=42)` cria o gerador de números aleatórios usado pelo árbitro. A mesma semente, com as mesmas estratégias e sem interferência do mouse ou do teclado, leva ao mesmo estado em cada passo, inclusive em processos separados.
 
-- O único sorteio do simulador é o time que dá a **primeira saída**. As estratégias da pasta `intelligence` não sorteiam nada. Logo, para um mesmo par de estratégias e o mesmo lado do campo, existem só **duas** partidas diferentes, por mais sementes que se usem.
+- O árbitro sorteia o time que dá a **primeira saída** e a **variação de cada robô que ele coloca**: até ±1 cm em x e em y e até ±5° no ângulo. Assim, cada semente gera uma partida diferente. A bola fica sempre na marca exata.
+- Com `Simulation(..., placement_noise=False)`, os robôs ficam nas posições exatas. Com as estratégias da pasta `intelligence`, que não sorteiam nada, restam então só duas partidas por par de estratégias e lado.
 - Nada na partida depende do relógio do computador, do FPS nem do tamanho da janela.
 - Se a sua estratégia usar números aleatórios, crie nela um `random.Random` com semente própria. Não use o gerador global nem o relógio.
-- `reset()` não reinicia o gerador nem as estratégias. Para repetir uma partida, crie outra `Simulation`.
+- `reset()` não reinicia o gerador. As estratégias só são criadas de novo se os times já tiverem trocado de lado. Para repetir uma partida, crie outra `Simulation`.
 
 ## Onde mexer
 

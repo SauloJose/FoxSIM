@@ -42,7 +42,8 @@ class Lazy(Walker):
 
 class PositioningTestCase(unittest.TestCase):
     def create(self, blue, red, autonomous=True):
-        self.simulation = Simulation(blue, red, seed=0, autonomous_positioning=autonomous)
+        self.simulation = Simulation(blue, red, seed=0, autonomous_positioning=autonomous,
+                                     placement_noise=False)
         self.addCleanup(self.simulation.shutdown)
         self.referee = self.simulation.arbitrator
         self.ball = self.simulation.ball

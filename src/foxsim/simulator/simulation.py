@@ -18,21 +18,26 @@ class Simulation:
     """Controla o ciclo de vida, entrada, atualização e renderização do jogo."""
 
     def __init__(self, blue_strategy=None, red_strategy=None, seed=None,
-                 autonomous_positioning=None):
+                 autonomous_positioning=None, placement_noise=None):
         """
         blue_strategy, red_strategy: a classe Strategy de cada time, ou None para
         deixá-lo parado.
-        seed: semente do sorteio do árbitro. Com a mesma semente e as mesmas
+        seed: semente dos sorteios do árbitro. Com a mesma semente e as mesmas
         estratégias, a partida se repete passo a passo. None sorteia uma nova.
         autonomous_positioning: liga ou desliga o posicionamento autônomo nas
         marcações. None usa AUTONOMOUS_POSITIONING, de config.py.
+        placement_noise: liga ou desliga a pequena variação sorteada ao colocar
+        os robôs. None usa PLACEMENT_NOISE, de config.py.
         """
         self.rng = random.Random(seed)
         pygame.init()
         self._create_window()
         self._create_world()
         self._create_objects()
-        self._create_strategies(blue_strategy, red_strategy)
+        self.strategy_classes = (blue_strategy, red_strategy)
+        self._create_strategies()
+        if PLACEMENT_NOISE if placement_noise is None else placement_noise:
+            self.arbitrator.set_pieces.noise_rng = self.rng
         if autonomous_positioning is None:
             autonomous_positioning = AUTONOMOUS_POSITIONING
         if autonomous_positioning:
@@ -123,15 +128,25 @@ class Simulation:
         """Ativa ou desativa a arbitragem para testes e cenários de debug."""
         self.arbitrator.set_enabled(enabled)
 
-    def _create_strategies(self, blue_class, red_class):
-        """Cria a estratégia de cada time com os dados do lado em que ele joga."""
+    def _create_strategies(self):
+        """
+        Cria a estratégia de cada time com os dados do lado em que ele joga. Na
+        troca de lado, cada uma é criada de novo, com os dados do novo lado.
+        """
+        blue_class, red_class = self.strategy_classes
+        self._strategy_sides = self.arbitrator.sides_swapped
         left_goal = (float(fieldEx1[0]), float(fieldC[1]))
         right_goal = (float(fieldEx3[0]), float(fieldC[1]))
+        blue_side, red_side = (1, left_goal, right_goal), (-1, right_goal, left_goal)
+        if self._strategy_sides:
+            blue_side, red_side = red_side, blue_side
+        sign, own_goal, enemy_goal = blue_side
         self.blue_strategy = create_strategy(blue_class, TeamInfo(
-            name=BLUE_TEAM, attack_sign=1, own_goal=left_goal, enemy_goal=right_goal,
+            name=BLUE_TEAM, attack_sign=sign, own_goal=own_goal, enemy_goal=enemy_goal,
             robots=tuple(self.blue_team.robots)))
+        sign, own_goal, enemy_goal = red_side
         self.red_strategy = create_strategy(red_class, TeamInfo(
-            name=RED_TEAM, attack_sign=-1, own_goal=right_goal, enemy_goal=left_goal,
+            name=RED_TEAM, attack_sign=sign, own_goal=own_goal, enemy_goal=enemy_goal,
             robots=tuple(self.red_team.robots)))
 
     def _create_state(self):
@@ -291,6 +306,8 @@ class Simulation:
         Executa um passo fixo: decisão dos robôs, motores, física, cronômetro e
         árbitro. É o único lugar em que o tempo da partida avança.
         """
+        if self.arbitrator.sides_swapped != self._strategy_sides:
+            self._create_strategies()
         if self.game_started and (
             not self.arbitrator.enabled
             or self.arbitrator.state == GameState.GAME_ON):
