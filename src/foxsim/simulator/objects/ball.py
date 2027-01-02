@@ -4,7 +4,7 @@ import pymunk
 from foxsim.config import *
 
 class Ball:
-    def __init__(self, x, y, field, space, radius=BALL_RADIUS_CM, color=BALL_COLOR, max_velocity=100.0):
+    def __init__(self, x, y, field, space, radius=BALL_RADIUS_CM, color=BALL_COLOR, max_velocity=BALL_MAX_SPEED):
         """
         Inicializa a bola com Pymunk.
         :param x, y: posição inicial (cm)
@@ -31,7 +31,9 @@ class Ball:
         # Shape circular
         self.shape = pymunk.Circle(self.body, self.radius)
         self.shape.friction = 0.8       # atrito com superfícies
-        self.shape.elasticity = 0.3     # coeficiente de restituição
+        # O Pymunk multiplica os coeficientes dos dois corpos. Com 1 aqui, a
+        # restituição de cada choque é a da parede (0,5) ou a do robô (0,06).
+        self.shape.elasticity = 1.0
         self.shape.collision_type = 1   # opcional, para handlers específicos
 
         self.space.add(self.body, self.shape)
@@ -118,11 +120,13 @@ class Ball:
 
     def apply_damping(self, dt):
         """
-        Aplica um amortecimento linear (atrito com o solo) de forma simples.
+        Atrito de rolamento: desaceleração constante até a bola parar.
         Deve ser chamado uma vez após cada passo de física.
         """
-        velocity = self.body.velocity * 0.9995  # ajustável
-        self.body.velocity = velocity if velocity.length >= 0.001 else (0.0, 0.0)
+        velocity = self.body.velocity
+        speed = velocity.length
+        loss = BALL_ROLLING_DECEL * dt
+        self.body.velocity = velocity * (1.0 - loss / speed) if speed > loss else (0.0, 0.0)
 
     def reset_position(self):
         """Reseta a posição para o centro do campo e zera velocidades."""

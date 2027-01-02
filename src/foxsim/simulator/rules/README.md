@@ -31,7 +31,9 @@ Em `Decisions`, o sufixo `ALLY` ou `ENEMY` indica o time **beneficiado**.
 
 ## Andamento da partida
 
-Dois períodos de 5 minutos, com a primeira saída sorteada e a segunda do outro time (6 e 7). Com `ALLOW_DRAW = False`, o empate leva a prorrogação de 3 minutos, três pênaltis por time, cobranças alternadas até a quinta e gol de ouro (8.2).
+Dois períodos de 5 minutos, com a primeira saída sorteada e a segunda do outro time (6 e 7). No 2º tempo os times trocam de lado: gols, áreas, posições de saída e `TeamInfo` das estratégias acompanham a troca, que vale até o fim da partida. `SWAP_SIDES_AT_HALFTIME = False` a desliga. O placar continua sendo de cada time. Com `ALLOW_DRAW = False`, o empate leva a prorrogação de 3 minutos, três pênaltis por time, cobranças alternadas até a quinta e gol de ouro (8.2).
+
+Ao colocar um robô, o árbitro soma à posição e ao ângulo uma pequena variação sorteada (`PLACEMENT_NOISE_CM` e `PLACEMENT_NOISE_DEG`), como acontece quando uma pessoa o coloca. A bola fica na marca exata.
 
 Após cada decisão o jogo fica em `STOP` por `RESTART_DELAY` segundos e recomeça sozinho. Os tempos ficam em [config.py](../../config.py) e são contados em tempo real, como o cronômetro.
 
@@ -50,7 +52,6 @@ Pausas são menores que as oficiais: 2 s para reposicionar (até 8 s na regra) e
 - **Não acontecem na simulação:** saída falsa, tombamento e posicionamento manual.
 - **Dependem de pessoas:** cartões, substituições, tempo técnico, desafios e W.O.
 - **Não detectada:** bola retida por jogador de linha. Se ela ficar parada, vira impasse.
-- **Opcional na regra:** a troca de lado no 2º tempo não é feita.
 
 ## Criando uma regra
 

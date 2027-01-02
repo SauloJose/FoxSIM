@@ -115,7 +115,7 @@ class Robot:
         ]
         self.shape = pymunk.Poly(self.body, vertices)
         self.shape.friction = 0.8
-        self.shape.elasticity = 0.2
+        self.shape.elasticity = 0.06
         self.shape.collision_type = 3
 
         self.space.add(self.body, self.shape)
@@ -141,7 +141,6 @@ class Robot:
         # de chute — que precisam ignorar o ritmo normal de aceleração da
         # condução sem deixar de respeitar o solver de colisão do Pymunk.
         self._priority_active = False
-        self.priority_accel_multiplier = 6.0
 
         self._reversing = False
 
@@ -245,11 +244,14 @@ class Robot:
         precisam atingir a velocidade-alvo quase instantaneamente — ré de
         emergência (check_emergency_collision) e giros de chute
         (SpinShootNode/WallClearanceSpinNode/chute de rebatida). Isso
-        aplica um multiplicador de aceleração só neste tick
-        (priority_accel_multiplier), continuando a passar pelo solver de
+        usa, só neste tick, a aceleração máxima que o atrito das rodas permite
+        (ROBOT_TRACTION_*_ACCEL), continuando a passar pelo solver de
         colisão do Pymunk — portanto ainda não atravessa outros robôs — só
         deixa de ser suavizado pelo limite normal de aceleração da condução.
         """
+        # Nenhuma roda passa da velocidade máxima do motor.
+        v_l = max(-ROBOT_MAX_SPEED, min(ROBOT_MAX_SPEED, v_l))
+        v_r = max(-ROBOT_MAX_SPEED, min(ROBOT_MAX_SPEED, v_r))
         self.v_l = v_l
         self.v_r = v_r
         v = (v_l + v_r) / 2.0
@@ -275,14 +277,16 @@ class Robot:
         if dt <= 0:
             return
 
-        accel_mult = self.priority_accel_multiplier if self._priority_active else 1.0
+        if self._priority_active:
+            max_linear, max_angular = ROBOT_TRACTION_LINEAR_ACCEL, ROBOT_TRACTION_ANGULAR_ACCEL
+        else:
+            max_linear, max_angular = self.max_linear_accel, self.max_angular_accel
 
         # --- Força linear ---
         velocity = self.body.velocity
         ax = (float(self.target_velocity[0]) - velocity.x) / dt
         ay = (float(self.target_velocity[1]) - velocity.y) / dt
         accel_norm = math.hypot(ax, ay)
-        max_linear = self.max_linear_accel * accel_mult
         if accel_norm > max_linear:
             ax *= max_linear / accel_norm
             ay *= max_linear / accel_norm
@@ -292,7 +296,6 @@ class Robot:
         # --- Torque angular ---
         current_w = self.body.angular_velocity
         desired_ang_accel = (self.target_angular_velocity - current_w) / dt
-        max_angular = self.max_angular_accel * accel_mult
         if desired_ang_accel > max_angular:
             desired_ang_accel = max_angular
         elif desired_ang_accel < -max_angular:

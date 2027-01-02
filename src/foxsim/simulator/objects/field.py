@@ -92,7 +92,7 @@ class Field:
         for p1, p2 in line_pairs:
             seg = pymunk.Segment(static_body, tuple(p1), tuple(p2), thickness)
             seg.friction = 0.5
-            seg.elasticity = 0.1
+            seg.elasticity = 0.5
             seg.collision_type = 2
             self.space.add(seg)
 
@@ -106,7 +106,7 @@ class Field:
         for pt in vertex_points:
             circle = pymunk.Circle(static_body, dim_vertice, offset=tuple(pt))
             circle.friction = 0.5
-            circle.elasticity = 0.1
+            circle.elasticity = 0.5
             self.space.add(circle)
 
     def _create_special_areas(self, vp):

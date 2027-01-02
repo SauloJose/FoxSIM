@@ -7,6 +7,7 @@ from unittest import mock
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
+from foxsim.simulator.rules.rules import MatchPhase
 from foxsim.simulator.simulation import Simulation
 from foxsim.simulator.strategy import Strategy, create_strategy
 
@@ -59,6 +60,28 @@ class StrategyContractTests(unittest.TestCase):
         self.assertEqual(blue.own_goal, red.enemy_goal)
         self.assertEqual(red.own_goal, blue.enemy_goal)
         self.assertEqual([r.id_robot for r in blue.robots], [0, 1, 2])
+
+    def test_strategies_are_created_again_when_the_teams_change_sides(self):
+        simulation = self.simulation
+        first = simulation.blue_strategy
+        simulation.game_started = True
+        simulation.arbitrator.start_match()
+        simulation._step(1 / 60)
+        self.assertIs(simulation.blue_strategy, first)
+
+        simulation.arbitrator._next_period(MatchPhase.SECOND_HALF, 300)
+        simulation._step(1 / 60)
+        blue, red = simulation.blue_strategy.team, simulation.red_strategy.team
+        self.assertIsNot(simulation.blue_strategy, first)
+        self.assertEqual((blue.name, blue.attack_sign), ("BLUE", -1))
+        self.assertEqual((red.name, red.attack_sign), ("RED", 1))
+        self.assertEqual(blue.own_goal, first.team.enemy_goal)
+        self.assertEqual(blue.enemy_goal, first.team.own_goal)
+        self.assertEqual(red.own_goal, first.team.own_goal)
+
+        simulation.reset()
+        simulation._step(1 / 60)
+        self.assertEqual(simulation.blue_strategy.team.attack_sign, 1)
 
     def test_step_runs_only_with_ball_in_play(self):
         self.simulation._step(1 / 60)

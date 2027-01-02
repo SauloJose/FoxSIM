@@ -12,7 +12,7 @@ from enum import Enum, auto
 from foxsim.simulator.rules.placement import CENTER_X, CENTER_Y, HALF_LENGTH, SetPieces
 from foxsim.config import (
     ALLOW_DRAW, BALL_RADIUS_CM, EXTRA_TIME_DURATION, INTERVAL_DURATION,
-    RESTART_DELAY, ROBOT_SIZE_CM, SHOOTOUT_KICK_DURATION, TIMER_PARTY,
+    RESTART_DELAY, ROBOT_SIZE_CM, SHOOTOUT_KICK_DURATION, SWAP_SIDES_AT_HALFTIME, TIMER_PARTY,
 )
 
 # --- Geometria da área do gol (2.4) ---------------------------------------
@@ -173,11 +173,21 @@ class Arbitrator:
         self.enabled = enabled
         self.rng = rng or random.Random()
         self.set_pieces = SetPieces(ball, ally_bots, enemy_bots)
-        self.areas = {ally_bots: GoalArea(1.0), enemy_bots: GoalArea(-1.0)}
         self._clear_match()
 
     # --- Estado -----------------------------------------------------------
+    @property
+    def sides_swapped(self):
+        """True depois que os times trocam de lado."""
+        return self.set_pieces.swapped
+
+    def _set_sides(self, swapped):
+        self.set_pieces.swapped = swapped
+        self.areas = {team: GoalArea(self.set_pieces.sign(team))
+                      for team in (self.allies, self.enemies)}
+
     def _clear_match(self):
+        self._set_sides(False)
         self.state = GameState.HALT
         self.phase = MatchPhase.NOT_STARTED
         self.first_kickoff = self.allies
@@ -528,6 +538,9 @@ class Arbitrator:
         """Inicia outro período, com a saída do outro time."""
         self.reason = f"Fim: {self.phase.value}"
         self.phase = phase
+        if phase == MatchPhase.SECOND_HALF and SWAP_SIDES_AT_HALFTIME:
+            self._set_sides(True)
+            self.reason += ", troca de lado"
         self.kickoff_team = self._opponent(self.kickoff_team)
         self.set_pieces.set_active()
         self._restart_clock(duration)

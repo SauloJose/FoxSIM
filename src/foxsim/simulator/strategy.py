@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class TeamInfo:
-    """O que uma estratégia sabe sobre o time que vai controlar."""
+    """O que uma estratégia sabe sobre o time que vai controlar, no lado atual."""
     name: str                # "BLUE" ou "RED"
     attack_sign: int         # +1 ataca para a direita (x crescente), -1 para a esquerda
     own_goal: tuple          # Centro da linha do próprio gol (cm)
@@ -21,7 +21,12 @@ class TeamInfo:
 
 
 class Strategy(ABC):
-    """Interface que toda estratégia implementa para controlar um time."""
+    """
+    Interface que toda estratégia implementa para controlar um time.
+
+    Na troca de lado do 2º tempo, o simulador cria a estratégia de novo, com o
+    `team` do novo lado.
+    """
 
     def __init__(self, team):
         self.team = team

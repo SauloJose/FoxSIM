@@ -11,7 +11,9 @@ import pygame
 
 from foxsim.simulator.simulation import Simulation
 from foxsim.config import (
+    BALL_ROLLING_DECEL,
     PHYSICS_DT,
+    ROBOT_MAX_SPEED,
     SIMULATION_SPEED,
     WINDOW_HEIGHT,
     WINDOW_WIDTH,
@@ -51,6 +53,21 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(tuple(robot.target_position), tuple(target))
         self.assertEqual(tuple(robot.velocity), tuple(real_velocity_before))
         self.assertGreater((robot.desired_velocity ** 2).sum(), 0.0)
+
+    def test_no_wheel_exceeds_the_maximum_speed(self):
+        robot = self.simulation.blue_team.robots[1]
+        robot.set_wheel_speeds(10.0 * ROBOT_MAX_SPEED, -10.0 * ROBOT_MAX_SPEED, priority=True)
+        self.assertEqual((robot.v_l, robot.v_r), (ROBOT_MAX_SPEED, -ROBOT_MAX_SPEED))
+        self.assertEqual(tuple(robot.target_velocity), (0.0, 0.0))
+
+    def test_ball_rolls_to_a_stop_with_constant_deceleration(self):
+        ball = self.simulation.ball
+        ball.body.velocity = (30.0, 40.0)
+        ball.apply_damping(1.0)
+        self.assertAlmostEqual(ball.body.velocity.length, 50.0 - BALL_ROLLING_DECEL)
+        self.assertAlmostEqual(ball.body.velocity.x / ball.body.velocity.y, 0.75)
+        ball.apply_damping(10.0)
+        self.assertEqual(tuple(ball.body.velocity), (0.0, 0.0))
 
     def test_robot_order_and_ids(self):
         self.assertEqual(

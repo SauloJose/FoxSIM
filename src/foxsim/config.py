@@ -87,6 +87,9 @@ FIELD_INTERNAL_HEIGHT_IN_PX = 390
 #Valores do robô
 ROBOT_MAX_ANGULAR_ACCEL = 60 #rad/s²
 ROBOT_MAX_LINEAR_ACCEL = 600 #cm/s²
+# Manobras curtas usam todo o atrito das rodas: μ·g e 3·μ·g/L, com μ = 0,8 (rSim).
+ROBOT_TRACTION_LINEAR_ACCEL = 785 #cm/s²
+ROBOT_TRACTION_ANGULAR_ACCEL = 314 #rad/s²
 
 # VALOR REAL EM CENTÍMETROS DAS DIMENSÕES DO CAMPO
 REAL_FIELD_INTERNAL_WIDTH_CM = int(150)
@@ -141,10 +144,12 @@ ROBOT_SIZE_CM = 7.5    # Limite do regulamento (regra 3.2.1)
 ROBOT_WHEELS_RADIUS_CM = 3.0    # Mesma tabela da massa
 ROBOT_DISTANCE_WHEELS_CM = 7.5
 ROBOT_DISTANCE_WHEELS_TO_CENTER_CM = ROBOT_DISTANCE_WHEELS_CM / 2
-ROBOT_MAX_SPEED = 35
+ROBOT_MAX_SPEED = 90    # cm/s por roda; limite de um robô VSSS real (Rodrigues et al., 2026)
 
 #BOLA
-BALL_MASS           = 0.045
+BALL_MASS           = 0.046  # Regra 2.5
+BALL_ROLLING_DECEL  = 9.8    # cm/s²; atrito de rolamento 0,01 (rSim)
+BALL_MAX_SPEED      = 250    # cm/s; acima disto a bola poderia atravessar um robô em um passo
 BALL_RADIUS_CM      = 2.135
 BALL_COLOR          = (255, 165, 0)
 
@@ -176,6 +181,14 @@ ALLOW_DRAW = True              # False: empate leva a prorrogação e pênaltis
 # Pausas encurtadas na simulação (na regra: 8 s para posicionar e 8 min de intervalo)
 RESTART_DELAY = 2.0
 INTERVAL_DURATION = 5.0
+
+# Variação do árbitro ao colocar cada robô: até este valor em x, em y e no ângulo.
+PLACEMENT_NOISE = True
+PLACEMENT_NOISE_CM = 1.0
+PLACEMENT_NOISE_DEG = 5.0
+
+# Os times trocam de lado depois do intervalo, como nas regras de 2023
+SWAP_SIDES_AT_HALFTIME = True
 
 
 # ------------------------------------------------------------

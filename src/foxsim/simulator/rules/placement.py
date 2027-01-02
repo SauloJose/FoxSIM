@@ -10,7 +10,9 @@ linha de gol) e v é o deslocamento lateral.
 """
 import math
 
-from foxsim.config import ROBOT_SIZE_CM, fieldC, fieldEx1, fieldEx3
+from foxsim.config import (
+    PLACEMENT_NOISE_CM, PLACEMENT_NOISE_DEG, ROBOT_SIZE_CM, fieldC, fieldEx1, fieldEx3,
+)
 
 CENTER_X, CENTER_Y = float(fieldC[0]), float(fieldC[1])
 HALF_LENGTH = float(fieldEx3[0] - fieldEx1[0]) / 2.0
@@ -33,11 +35,13 @@ class SetPieces:
         self.ball = ball
         self.allies = allies
         self.enemies = enemies
+        self.swapped = False     # True: os times já trocaram de lado
+        self.noise_rng = None    # Gerador da variação de cada colocação; None: exata
 
     # --- Auxiliares -------------------------------------------------------
     def sign(self, team):
         """+1 para o time que ataca para a direita, -1 para o outro."""
-        return 1.0 if team is self.allies else -1.0
+        return 1.0 if (team is self.allies) != self.swapped else -1.0
 
     def opponent(self, team):
         return self.enemies if team is self.allies else self.allies
@@ -50,8 +54,23 @@ class SetPieces:
     def place(self, team, index, u, v, heading=0.0):
         """Coloca um robô; heading 0 aponta para o gol adversário."""
         robot = team.robots[index]
-        robot.set_position(*self.to_field(team, u, v))
-        robot.angle = math.radians(heading) + (0.0 if team is self.allies else math.pi)
+        self.put(robot, *self.to_field(team, u, v),
+                 math.radians(heading) + (0.0 if self.sign(team) > 0 else math.pi))
+
+    def put(self, robot, x, y, angle):
+        x, y, angle = self._vary(x, y, angle)
+        robot.set_position(x, y)
+        robot.angle = angle
+
+    def _vary(self, x, y, angle):
+        """Pequena variação sorteada, como a de quem põe o robô no campo."""
+        if self.noise_rng is None:
+            return x, y, angle
+        shift = self.noise_rng.uniform
+        limit = math.radians(PLACEMENT_NOISE_DEG)
+        return (x + shift(-PLACEMENT_NOISE_CM, PLACEMENT_NOISE_CM),
+                y + shift(-PLACEMENT_NOISE_CM, PLACEMENT_NOISE_CM),
+                angle + shift(-limit, limit))
 
     def place_ball(self, x, y):
         self.ball.position = (x, y)
@@ -70,10 +89,16 @@ class SetPieces:
     # --- Cobranças --------------------------------------------------------
     def kickoff(self, team):
         """Regra 7: só quem tem a posse pode ficar no círculo central."""
-        self.allies.reset_positions()
-        self.enemies.reset_positions()
+        for robot in self.allies.robots + self.enemies.robots:
+            self.put(robot, *self._initial_spot(robot))
         self.place_ball(CENTER_X, CENTER_Y)
         self.place(team, 1, -KICKER_GAP, 0.0)
+
+    def _initial_spot(self, robot):
+        x, y, angle = robot.initial_x, robot.initial_y, robot.initial_theta
+        if self.swapped:
+            return 2.0 * CENTER_X - x, 2.0 * CENTER_Y - y, angle + math.pi
+        return x, y, angle
 
     def free_kick(self, team):
         """Regra 12: defensores na linha da área, um em cada quadrante."""

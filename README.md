@@ -140,7 +140,7 @@ class MyTeam(Strategy):
             robot.set_wheel_speeds(v_l, v_r)
 ```
 
-Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`.
+Os dados do time ficam em `self.team`: `name`, `attack_sign`, `own_goal`, `enemy_goal` e `robots`. No 2º tempo os times trocam de lado: o simulador cria a sua classe de novo, com o `self.team` do novo lado. O que você guardou no objeto durante o 1º tempo se perde.
 
 **2. Escolha a classe de cada time** em [`main.py`](main.py). Passe a classe, sem parênteses; o simulador cria o objeto:
 
@@ -176,7 +176,10 @@ Os parâmetros ficam em [`src/foxsim/config.py`](src/foxsim/config.py). Os mais 
 | `TIMER_PARTY` | Duração de cada um dos dois tempos (s) | 300 |
 | `ALLOW_DRAW` | Aceita empate; `False` leva a prorrogação e pênaltis | `True` |
 | `SIMULATION_SPEED` | Ritmo do jogo (1.0 = tempo real) | 1.67 |
-| `ROBOT_MAX_SPEED` | Velocidade máxima do robô (cm/s) | 35 |
+| `ROBOT_MAX_SPEED` | Velocidade máxima de cada roda (cm/s) | 90 |
+| `SWAP_SIDES_AT_HALFTIME` | Os times trocam de lado no 2º tempo | `True` |
+| `PLACEMENT_NOISE` | Pequena variação sorteada ao colocar os robôs | `True` |
+| `PLACEMENT_NOISE_CM`, `PLACEMENT_NOISE_DEG` | Limite da variação em x e y (cm) e no ângulo (graus) | 1 e 5 |
 | `FPS` | Limite de quadros por segundo | 100 |
 
 O tamanho da janela é escolhido pelo monitor. Para fixá-lo, defina `FOXSIM_UI_SCALE` (de 1.0 a 3.0):
