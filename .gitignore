@@ -148,3 +148,5 @@ __pycache__/
 
 # Gerador da documentação (uso local)
 build_py/
+
+/experiments/results/

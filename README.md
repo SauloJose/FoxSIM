@@ -115,7 +115,7 @@ A **[documentação oficial em PDF](docs/FoxSIM-Documentacao.pdf)** explica o pr
 | Quero… | Leia |
 |---|---|
 | Criar e usar a minha estratégia | [Criando uma estratégia](#criando-uma-estratégia) |
-| Mexer na estratégia que acompanha o projeto | [Inteligência](intelligence/README.md) |
+| Usar os times que acompanham o projeto | [Times prontos](intelligence/README.md) |
 | Entender o ciclo da simulação | [Simulador](src/foxsim/simulator/README.md) |
 | Conhecer as regras aplicadas | [Árbitro](src/foxsim/simulator/rules/README.md) |
 | Mexer no robô, na bola ou no campo | [Objetos](src/foxsim/simulator/objects/README.md) |
